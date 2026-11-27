@@ -163,6 +163,42 @@ function salvaUtente() {
   )
 }
 
+// --- Utenti: l'admin iscrive un utente al torneo (finisce tra gli Iscritti, da validare a mano) ---
+function iscriviUtente() {
+  const u = modale.value.utente
+  esegui(async () => {
+    await apiPost(`admin/utenti/${encodeURIComponent(u.idDiscord)}/iscrivi`, {})
+    tabelle.iscritti.caricata = false // la scheda Iscritti si rilegge alla prossima apertura
+  }, 'utenti')
+}
+
+// --- Iscritti: eliminazione dell'iscrizione (il server la rifiuta se il giocatore è già in una squadra o ha offerte) ---
+// prima della conferma si controlla se il giocatore è associato a una squadra (o ha offerte): in quel caso la finestra lo dice e basta
+const controlloIscrizione = ref(false)
+async function apriEliminaIscrizione(riga) {
+  controlloIscrizione.value = true
+  apri({ tipo: 'eliminaIscrizione', iscritto: riga })
+  try {
+    const r = await api(`admin/utenti-iscritti/${encodeURIComponent(riga.idDiscord)}/eliminabile`)
+    if (!r.eliminabile) erroreModale.value = r.motivo
+  } catch (e) {
+    erroreModale.value = e.message
+  } finally {
+    controlloIscrizione.value = false
+  }
+}
+
+function eliminaIscrizione() {
+  const i = modale.value.iscritto
+  esegui(
+    async () => {
+      await apiDelete(`admin/utenti-iscritti/${encodeURIComponent(i.idDiscord)}`)
+      tabelle.utenti.caricata = false // nella scheda Utenti ricompare "Iscrivi"
+    },
+    'iscritti',
+  )
+}
+
 // --- Iscritti: validazione e note ---
 const iscrittoForm = ref({ validato: false, note: '' })
 
@@ -201,7 +237,7 @@ function resettaCredito() {
 const regoleConfigurazioni = {
   credito_iniziale: { min: 0, max: 1000 },
   timer_asta_secondi: { min: 1, max: 200 },
-  fase_flusso_asta: { valori: ['chiamata_giocatore', 'fase di acquisto', 'acquisto fatto'] },
+  fase_flusso_asta: { valori: ['chiamata giocatore', 'fase di acquisto', 'acquisto fatto'] },
   stato_globale_asta: { valori: ['iscrizione', 'fine iscrizione', 'asta attiva', 'asta terminata', 'torneo avviato - fase 1'] },
 }
 const configurazioneForm = ref({ valore: '' })
@@ -400,6 +436,7 @@ const valore = (v) => (v === null || v === undefined || v === '' ? '—' : v)
             </template>
             <template #azioni="{ riga }">
               <button type="button" class="btn btn--linea" @click="apriIscritto(riga)">Modifica</button>
+              <button type="button" class="btn btn--linea" @click="apriEliminaIscrizione(riga)">Elimina iscrizione</button>
             </template>
           </TabellaDati>
         </StatoDati>
@@ -433,6 +470,15 @@ const valore = (v) => (v === null || v === undefined || v === '' ? '—' : v)
             </template>
             <template #azioni="{ riga }">
               <button type="button" class="btn btn--linea" @click="apriUtente(riga)">Modifica</button>
+              <button
+                type="button"
+                class="btn btn--linea"
+                :disabled="riga.iscritto"
+                :title="riga.iscritto ? 'Già iscritto al torneo' : 'Iscrivi al torneo'"
+                @click="apri({ tipo: 'iscrivi', utente: riga })"
+              >
+                Iscrivi
+              </button>
             </template>
           </TabellaDati>
         </StatoDati>
@@ -633,6 +679,31 @@ const valore = (v) => (v === null || v === undefined || v === '' ? '—' : v)
           <button type="submit" class="btn" :disabled="occupato || !tabelle.ruoli.caricata">Salva</button>
         </div>
       </form>
+    </FinestraModale>
+
+    <FinestraModale v-else-if="modale?.tipo === 'iscrivi'" titolo="Iscrivi al torneo" @chiudi="chiudi">
+      <div class="modulo">
+        <p>Vuoi iscrivere <strong>{{ modale.utente.nome }}</strong> al FantaAge? Comparirà tra gli Iscritti in attesa di validazione.</p>
+        <p v-if="erroreModale" class="esito esito--errore" role="alert">{{ erroreModale }}</p>
+        <div class="modulo__azioni">
+          <button v-focus type="button" class="btn btn--linea" :disabled="occupato" @click="chiudi">Annulla</button>
+          <button type="button" class="btn" :disabled="occupato" @click="iscriviUtente">Iscrivi</button>
+        </div>
+      </div>
+    </FinestraModale>
+
+    <FinestraModale v-else-if="modale?.tipo === 'eliminaIscrizione'" titolo="Elimina iscrizione" @chiudi="chiudi">
+      <div class="modulo">
+        <p v-if="controlloIscrizione" class="muto" aria-busy="true">Controllo in corso…</p>
+        <p v-else-if="!erroreModale">
+          Vuoi eliminare l'iscrizione di <strong>{{ modale.iscritto.nickname || modale.iscritto.idDiscord }}</strong> al FantaAge? L'operazione non si può annullare.
+        </p>
+        <p v-if="erroreModale" class="esito esito--errore" role="alert">{{ erroreModale }}</p>
+        <div class="modulo__azioni">
+          <button v-focus type="button" class="btn btn--linea" :disabled="occupato" @click="chiudi">{{ erroreModale ? 'Chiudi' : 'Annulla' }}</button>
+          <button v-if="!erroreModale && !controlloIscrizione" type="button" class="btn" :disabled="occupato" @click="eliminaIscrizione">Elimina</button>
+        </div>
+      </div>
     </FinestraModale>
 
     <FinestraModale v-else-if="modale?.tipo === 'elimina'" titolo="Elimina squadra" @chiudi="chiudi">

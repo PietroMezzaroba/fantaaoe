@@ -170,7 +170,7 @@ ON CONFLICT (chiave) DO NOTHING;
 
 INSERT INTO fanta_torneo.configurazioni (chiave, valore, descrizione)
 VALUES ('stato_globale_asta', 'iscrizione', 'Fase in cui si trova l''asta nel suo insieme (iniziale: iscrizione)'),
-       ('fase_flusso_asta', 'chiamata_giocatore', 'Fase in cui si trova la chiamata di un singolo giocatore (iniziale: chiamata_giocatore)')
+       ('fase_flusso_asta', 'chiamata giocatore', 'Fase in cui si trova la chiamata di un singolo giocatore (iniziale: chiamata giocatore)')
 ON CONFLICT (chiave) DO NOTHING;
 
 INSERT INTO fanta_torneo.configurazioni (chiave, valore, descrizione)

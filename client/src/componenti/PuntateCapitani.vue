@@ -42,7 +42,7 @@ const fase = ref('') // fase_flusso_asta
 const idChiamante = ref(null) // capitano che ha fatto la prima offerta (stella)
 const idMigliore = ref(null) // capitano con la puntata più alta (ultima puntata in rosso)
 // la stella: prima della chiamata indica il capitano di turno, poi chi ha fatto la prima offerta
-const motivoStella = computed(() => (fase.value === 'chiamata_giocatore' ? 'Capitano di turno' : 'Ha fatto la prima offerta'))
+const motivoStella = computed(() => (fase.value === 'chiamata giocatore' ? 'Capitano di turno' : 'Ha fatto la prima offerta'))
 const residuoMs = ref(null) // timer in pausa: tempo rimasto (ms); null = non in pausa
 const scadenzaMs = ref(null) // quando scade il timer (ora del server, ms Unix); null = timer non attivo
 const scarto = ref(0) // differenza tra l'orologio del server e quello di questo browser
@@ -143,7 +143,7 @@ const messaggi = computed(() => {
   if (inPausa.value) m.push({ chiave: 'pausa', evidenza: true, testo: 'Timer in pausa' })
   // offerta chiusa: si attende che lo streamer prema "Avvia nuova offerta"
   if (fase.value === 'acquisto fatto') m.push({ chiave: 'attesa', evidenza: true, testo: 'In attesa che l\'Admin dia il via alla prossima chiamata' })
-  if (fase.value === 'chiamata_giocatore' && idChiamante.value) {
+  if (fase.value === 'chiamata giocatore' && idChiamante.value) {
     const di = capitani.value.find((x) => x.idCapitano === idChiamante.value)
     if (di) m.push({ chiave: 'turno', evidenza: true, testo: `${di.nome} deve fare la sua chiamata` })
   }

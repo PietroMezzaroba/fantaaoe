@@ -96,11 +96,15 @@ const azzera = () => { for (const k of Object.keys(props.filtri)) props.filtri[k
   width: 100%; min-width: 5.5rem; min-height: 32px; padding: 0 var(--space-xs); font: inherit; font-size: var(--text-sm);
   color: var(--color-ink); background: var(--color-paper); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card);
 }
-.azioni { display: flex; align-items: center; justify-content: center; gap: var(--space-xs); white-space: nowrap; }
+/* resta una vera cella di tabella (con display:flex il bordo della riga si sfasava); i tasti sono affiancati con un margine */
+.azioni { vertical-align: middle; white-space: nowrap; }
+.azioni > * + * { margin-left: var(--space-xs); }
 .azioni-col { width: 1%; white-space: nowrap; }
 .filtri__azzera { min-height: 32px; padding-inline: var(--space-sm); font-size: var(--text-sm); }
 /* tutti i testi delle tabelle Admin al centro (anche le colonne numeriche, che altrove stanno a destra) */
 th, td, th.num, td.num, td.centro, th.centro { text-align: center; }
+/* testo al centro anche in verticale: le righe con i tasti sono più alte */
+td { vertical-align: middle; }
 .filtro { text-align: center; }
 .nessuno { text-align: center; padding: var(--space-lg); }
 .nessuno .btn { margin-left: var(--space-xs); }

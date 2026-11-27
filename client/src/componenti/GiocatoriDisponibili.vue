@@ -25,7 +25,7 @@ async function carica() {
     caricamento.value = false
   }
 }
-// i tasti "Offri" si attivano solo se è il turno dell'utente (fase chiamata_giocatore e capitano di turno)
+// i tasti "Offri" si attivano solo se è il turno dell'utente (fase chiamata giocatore e capitano di turno)
 const tuoTurno = ref(false)
 async function caricaTurno() {
   try {

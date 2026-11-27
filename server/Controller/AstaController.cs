@@ -38,7 +38,7 @@ public class AstaController : ControllerBase
 
     // Di chi è il turno per la prima chiamata: tra i capitani con un ordine assegnato (> 0) tocca a chi ha fatto meno prime
     // chiamate (asta_giocatori_chiamati.id_chiamato_da); a parità, a chi ha l'ordine più basso (asta_ordine_capitani).
-    // I tasti "Offri" sono attivi solo se fase_flusso_asta = 'chiamata_giocatore' e l'utente connesso è questo capitano.
+    // I tasti "Offri" sono attivi solo se fase_flusso_asta = 'chiamata giocatore' e l'utente connesso è questo capitano.
     private sealed record Turno_(bool InChiamata, string? IdCapitano, string? NomeCapitano);
 
     private static async Task<Turno_> TrovaTurno(NpgsqlConnection c)
@@ -56,7 +56,7 @@ public class AstaController : ControllerBase
             order by (select count(*) from fanta_torneo.asta_giocatori_chiamati ch where ch.id_chiamato_da = o.id_utente), o.ordine
             limit 1
             """);
-        return new Turno_(fase == "chiamata_giocatore", capitano?.IdDiscord, capitano?.Nome);
+        return new Turno_(fase == "chiamata giocatore", capitano?.IdDiscord, capitano?.Nome);
     }
 
     [HttpGet("/api/asta/turno")]
@@ -210,7 +210,7 @@ public class AstaController : ControllerBase
         var fase = await c.ExecuteScalarAsync<string?>("select valore from fanta_torneo.configurazioni where chiave = 'fase_flusso_asta'");
         // le puntate si vedono in 'fase di acquisto' e, a offerta chiusa, in 'acquisto fatto' (finché non si avvia una nuova offerta)
         // prima della chiamata non ci sono puntate, ma la stella indica il capitano di turno
-        if (fase == "chiamata_giocatore") return new StatoPuntate(fase, null, 0, 0, [], (await TrovaTurno(c)).IdCapitano);
+        if (fase == "chiamata giocatore") return new StatoPuntate(fase, null, 0, 0, [], (await TrovaTurno(c)).IdCapitano);
         if (fase != "fase di acquisto" && fase != "acquisto fatto") return new StatoPuntate(fase, null, 0, 0, []);
 
         var giocatore = await c.QueryFirstOrDefaultAsync<(string IdDiscord, string? Nome, int Elo, string IdChiamante)?>("""
@@ -447,7 +447,7 @@ public class AstaController : ControllerBase
     }
 
     // Lo streamer avvia una nuova offerta: le puntate si azzerano a video (restano nello storico) e la fase torna a
-    // 'chiamata_giocatore', così chiama il capitano successivo.
+    // 'chiamata giocatore', così chiama il capitano successivo.
     [HttpPost("/api/asta/nuova-offerta")]
     public async Task<IResult> NuovaOfferta()
     {
@@ -460,7 +460,7 @@ public class AstaController : ControllerBase
 
         await using var tx = await c.BeginTransactionAsync();
         var cambiata = await c.ExecuteAsync("""
-            update fanta_torneo.configurazioni set valore = 'chiamata_giocatore'
+            update fanta_torneo.configurazioni set valore = 'chiamata giocatore'
             where chiave = 'fase_flusso_asta' and valore = 'acquisto fatto'
             """, transaction: tx);
         if (cambiata == 0)
