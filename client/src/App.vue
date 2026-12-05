@@ -65,6 +65,7 @@ onBeforeUnmount(() => {
       <nav class="menu" aria-label="Sezioni">
         <RouterLink to="/asta">Asta</RouterLink>
         <RouterLink to="/classifica">Classifica</RouterLink>
+        <RouterLink to="/iscritti">Iscritti</RouterLink>
         <RouterLink to="/partite">Partite</RouterLink>
         <RouterLink to="/civilta">Civiltà</RouterLink>
         <!-- voci nascoste per ora (le pagine esistono ancora): Pannelli e Torneo, le riaccende Jason man mano
