@@ -7,12 +7,16 @@ import FinestreSquadre from '../componenti/FinestreSquadre.vue'
 
 // chi vede quale pulsante: capitani -> "Inizia l'asta", streamer -> "Gestisci l'asta" (solo il ruolo esatto, admin escluso)
 // il pulsante "Inizia l'asta" compare solo ad asta attiva (stato_globale_asta = 'asta attiva')
+// e le rose si mostrano solo da lì in poi: prima l'asta non c'è
 const astaAttiva = ref(false)
+const statoLetto = ref(false)
 onMounted(async () => {
   try {
     astaAttiva.value = (await api('asta/stato')).attiva
   } catch {
     astaAttiva.value = false
+  } finally {
+    statoLetto.value = true
   }
 })
 const eCapitano = computed(() => astaAttiva.value && sessione.autenticato && sessione.ruoli.includes('capitano'))
@@ -24,13 +28,21 @@ const eStreamer = computed(() => sessione.autenticato && sessione.ruoli.includes
     <h1>Asta</h1>
   </div>
 
+  <div v-if="statoLetto && !astaAttiva" class="avviso" role="status">
+    <strong>L'asta non è ancora iniziata.</strong>
+    <span>Le iscrizioni chiudono il 13 dicembre 2026; l'asta dei capitani si tiene il 21 o il 23 dicembre. Le rose compariranno qui da quel giorno.</span>
+    <p class="muto piccolo">
+      Intanto: <RouterLink to="/iscritti">chi si è già iscritto</RouterLink> · <RouterLink to="/classifica">classifica</RouterLink>
+    </p>
+  </div>
+
   <div v-if="eCapitano || eStreamer" class="azioni-asta">
     <RouterLink v-if="eCapitano" to="/asta/inizia" class="btn azioni-asta__btn">Inizia l'asta</RouterLink>
     <RouterLink v-if="eStreamer" to="/asta/gestisci" class="btn azioni-asta__btn">Gestisci l'asta</RouterLink>
   </div>
 
 
-  <FinestreSquadre />
+  <FinestreSquadre v-if="astaAttiva" />
 </template>
 
 <style scoped>

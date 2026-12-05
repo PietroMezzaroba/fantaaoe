@@ -557,6 +557,11 @@ public class AstaController : ControllerBase
         if (db is null) return Results.Problem("Database non configurato", statusCode: 503);
 
         await using var c = await db.OpenConnectionAsync();
+
+        // Prima che l'asta cominci le rose non esistono: si risponde vuoto (le squadre di prova non girano in pubblico)
+        var stato = await c.ExecuteScalarAsync<string?>("select valore from fanta_torneo.configurazioni where chiave = 'stato_globale_asta'");
+        if (stato is "iscrizione" or "fine iscrizione") return Results.Ok(Array.Empty<object>());
+
         var squadre = (await c.QueryAsync<RigaSquadra>("""
             select s.id, s.nome, u.discord_nome as capitano, p.credito_residuo as credito, s.id_capitano as idcapitano, coalesce(o.ordine, 0) as ordine
             from fanta_torneo.squadre s
