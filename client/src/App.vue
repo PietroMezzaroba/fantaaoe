@@ -1,4 +1,5 @@
 <script setup>
+import InvitoIscrizione from './componenti/InvitoIscrizione.vue'
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from './api.js'
@@ -100,6 +101,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
   </header>
+  <InvitoIscrizione />
 
   <main :class="route.meta.pieno ? 'pieno' : 'container pagina'">
     <p v-if="route.query.accesso === 'annullato'" class="avviso-riga" :class="{ container: route.meta.pieno }" role="status">
