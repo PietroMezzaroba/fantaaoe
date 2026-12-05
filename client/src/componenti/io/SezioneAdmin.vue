@@ -13,6 +13,7 @@ const ticket = ref([])
 const capitani = ref([])
 const utentiDiscord = ref([])
 const online = ref(null)
+const entrati = ref([]) // entrati con Discord ma non iscritti (/api/admin/entrati-non-iscritti)
 const astaAttiva = ref(false)
 const caricamento = ref(true)
 const errore = ref('')
@@ -21,13 +22,14 @@ async function carica() {
   caricamento.value = true
   errore.value = ''
   try {
-    const [i, t, c, s, u, o] = await Promise.all([
+    const [i, t, c, s, u, o, e] = await Promise.all([
       api('admin/utenti-iscritti'),
       api('ticket?tutti=true'),
       api('admin/flusso-asta'),
       api('asta/stato'),
       api('admin/utenti-discord').catch(() => []),
       api('admin/online').catch(() => null),
+      api('admin/entrati-non-iscritti').catch(() => []),
     ])
     iscritti.value = i
     ticket.value = t
@@ -35,6 +37,7 @@ async function carica() {
     astaAttiva.value = !!s.attiva
     utentiDiscord.value = u
     if (o) online.value = o
+    entrati.value = e
   } catch (e) {
     errore.value = e.message
   } finally {
@@ -65,6 +68,17 @@ const associazioniDaControllare = computed(() => {
 })
 const senzaNick = computed(() => utentiDiscord.value.filter((u) => u.playerId == null).length)
 const utentiOnline = computed(() => online.value?.utenti ?? [])
+
+// i nomi Discord da copiare e incollare nel canale per ricordargli di premere Iscriviti
+const copiato = ref(false)
+async function copiaNomi() {
+  try {
+    await navigator.clipboard.writeText(entrati.value.map((u) => u.discordNome).join(', '))
+    copiato.value = true
+    setTimeout(() => { copiato.value = false }, 2500)
+  } catch { /* senza permesso agli appunti i nomi restano leggibili qui sotto */ }
+}
+const quando = (d) => (d ? new Date(d).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) : '')
 </script>
 
 <template>
@@ -89,6 +103,11 @@ const utentiOnline = computed(() => online.value?.utenti ?? [])
           <dt>Discord ↔ Nick da controllare</dt>
           <dd :class="{ segnale: associazioniDaControllare }"><NumeroVivo :valore="associazioniDaControllare" /></dd>
           <small>{{ senzaNick ? `${senzaNick} senza nick collegato` : 'tutti hanno un nick collegato' }}</small>
+        </div>
+        <div class="misura">
+          <dt>Entrati ma non iscritti</dt>
+          <dd :class="{ segnale: entrati.length }"><NumeroVivo :valore="entrati.length" /></dd>
+          <small>da ricordargli su Discord</small>
         </div>
         <div class="misura">
           <dt>Iscrizioni da approvare</dt>
@@ -124,6 +143,22 @@ const utentiOnline = computed(() => online.value?.utenti ?? [])
               <span v-if="u.playerNick" class="muto piccolo"> ({{ u.playerNick }})</span>
             </span>
             <span class="muto piccolo">{{ nomePagina(u.pagina) }}</span>
+          </li>
+        </ul>
+      </div>
+
+      <div v-if="entrati.length" class="io-admin-blocco">
+        <div class="riga-spazio">
+          <h3 class="io-titoletto">Entrati con Discord ma non iscritti</h3>
+          <button type="button" class="btn btn--linea btn--sm" @click="copiaNomi">{{ copiato ? 'Copiati' : 'Copia i nomi' }}</button>
+        </div>
+        <ul class="io-elenco">
+          <li v-for="u in entrati" :key="u.discordId">
+            <span>
+              <strong>{{ u.discordNome }}</strong>
+              <span v-if="u.playerNick" class="muto piccolo"> ({{ u.playerNick }})</span>
+            </span>
+            <span class="muto piccolo">{{ quando(u.aggiornatoIl) }}</span>
           </li>
         </ul>
       </div>
