@@ -7,23 +7,13 @@ import UnitaAoe from '../componenti/UnitaAoe.vue'
 import PaladinoAoe from '../componenti/PaladinoAoe.vue'
 import NumeroVivo from '../componenti/NumeroVivo.vue'
 import ConfermaIscrizione from '../componenti/ConfermaIscrizione.vue'
+import { statoIscrizioni, TESTO_ISCRIZIONI } from '../torneo.js'
 
 // Fatti dall'handbook del Fanta Age 2026 (6ª edizione: https://docs.google.com/document/d/1PfB-o_OjETlMBRBDrHFtngUyFN8aPKXzw_cbhf8b0IY) e dai fogli 2024 e 2025.
 const HANDBOOK = 'https://docs.google.com/document/d/1PfB-o_OjETlMBRBDrHFtngUyFN8aPKXzw_cbhf8b0IY/edit'
 
-// Date della 6ª edizione (annuncio di Null del 05/12/2026).
-const DATE_2026 = {
-  apertura: new Date('2026-12-05T00:00:00+01:00'),
-  chiusura: new Date('2026-12-13T23:59:00+01:00'),
-}
-const adesso = Date.now()
-const iscrizioniAperte = adesso >= DATE_2026.apertura.getTime() && adesso <= DATE_2026.chiusura.getTime()
-const iscrizioniDaAprire = adesso < DATE_2026.apertura.getTime()
-const quando = iscrizioniAperte
-  ? 'Iscrizioni aperte: chiudono il 13 dicembre 2026 alle 23:59 · asta dei capitani il 21 o il 23 dicembre · si gioca dal 1° gennaio'
-  : iscrizioniDaAprire
-    ? 'Sesta edizione: iscrizioni dal 5 al 13 dicembre 2026'
-    : 'Sesta edizione: iscrizioni chiuse il 13 dicembre 2026'
+// Date della 6ª edizione in torneo.js, condivise con la pagina /iscritti.
+const quando = TESTO_ISCRIZIONI[statoIscrizioni()]
 
 const fasce = [
   ['A', 'I tre seed più alti della rosa'],
@@ -100,6 +90,7 @@ const descrizioneBarre = computed(() => {
         >
           {{ !sessione.caricata || sessione.autenticato ? 'Iscriviti!' : 'Per iscriversi devi prima loggarti' }}
         </button>
+        <p class="muto piccolo"><RouterLink to="/iscritti">Guarda chi si è già iscritto</RouterLink></p>
       </div>
       <div class="apertura__scena">
         <NuvolaElmo :centro-x="0.5" :quota="0.95" :animata="animazioneElmo" />
