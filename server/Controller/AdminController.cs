@@ -18,6 +18,8 @@ public sealed record RichiestaUtente(bool? Verificato, string[]? Ruoli);
 
 public sealed record RichiestaNomeSquadra(string? Nome, string? IdCapitano = null);
 
+public sealed record IscrittoElo(string IdDiscord, int Elo);
+
 /// <summary>Area di gestione riservata agli admin: squadre, iscritti (lettura) e utenti (verifica e ruoli).</summary>
 [ApiController]
 public class AdminController : ControllerBase
@@ -79,6 +81,47 @@ public class AdminController : ControllerBase
             order by i.data_iscrizione, i.id_discord
             """);
         return Results.Ok(righe);
+    }
+
+    // Admin: ricalcola ELO e seeding degli iscritti dall'ELO 1v1 più alto mai raggiunto (regolamento 6ª edizione).
+    // È un pulsante: gli admin possono sempre correggere a mano fascia, seeding e prezzo dopo.
+    // Fasce A/B/C sul 30/30/40 degli iscritti, come il vecchio auto-seeding del torneo.
+    [HttpPost("/api/admin/utenti-iscritti/auto-seeding")]
+    public async Task<IResult> AutoSeeding()
+    {
+        if (db is null) return Results.Problem("Database non configurato", statusCode: 503);
+        if (!EAutenticato(User)) return Results.Unauthorized();
+        if (!EAdmin(User)) return Results.Forbid();
+
+        await using var c = await db.OpenConnectionAsync();
+        var lista = (await c.QueryAsync<IscrittoElo>("""
+            select i.id_discord as "IdDiscord",
+                   coalesce(g.elo_1v1_massimo_storico, g.elo_1v1, 0) as "Elo"
+            from fanta_torneo.utenti_iscritti i
+            left join fanta_torneo.utenti_discord u on u.discord_id = i.id_discord
+            left join fanta.giocatori g on g.player_id = u.player_id
+            order by coalesce(g.elo_1v1_massimo_storico, g.elo_1v1, 0) desc,
+                     lower(coalesce(i.nickname, u.discord_nome, i.id_discord)), i.id_discord
+            """)).ToList();
+        if (lista.Count == 0) return Results.Ok(new { aggiornati = 0, senzaElo = 0 });
+
+        var tot = lista.Count;
+        var taglioA = (int)Math.Round(tot * 0.3);
+        var taglioB = (int)Math.Round(tot * 0.6);
+        var senzaElo = lista.Count(x => x.Elo <= 0);
+
+        await using var tx = await c.BeginTransactionAsync();
+        for (var idx = 0; idx < tot; idx++)
+        {
+            var fascia = idx < taglioA ? "A" : idx < taglioB ? "B" : "C";
+            await c.ExecuteAsync("""
+                update fanta_torneo.utenti_iscritti
+                set elo_calcolato = @elo, seeding = @seed, fascia = @fascia
+                where id_discord = @id
+                """, new { elo = lista[idx].Elo, seed = idx + 1, fascia, id = lista[idx].IdDiscord }, tx);
+        }
+        await tx.CommitAsync();
+        return Results.Ok(new { aggiornati = tot, senzaElo });
     }
 
     // Ruoli possibili: servono alla form degli utenti (una checkbox per ruolo)

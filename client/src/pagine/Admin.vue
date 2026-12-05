@@ -209,6 +209,25 @@ function salvaIscritto() {
   )
 }
 
+// ELO e seeding di tutti gli iscritti dall'ELO 1v1 più alto mai raggiunto (fanta.giocatori), fasce A/B/C 30/30/40
+const messaggioSeeding = ref('')
+const ricalcolandoSeeding = ref(false)
+async function ricalcolaSeeding() {
+  ricalcolandoSeeding.value = true
+  messaggioSeeding.value = ''
+  try {
+    const r = await apiPost('admin/utenti-iscritti/auto-seeding', {})
+    messaggioSeeding.value = r.senzaElo
+      ? `ELO e seeding aggiornati per ${r.aggiornati} iscritti. ${r.senzaElo} senza un giocatore collegato in classifica: restano a ELO 0, da sistemare a mano.`
+      : `ELO e seeding aggiornati per ${r.aggiornati} iscritti.`
+    await carica('iscritti')
+  } catch (e) {
+    messaggioSeeding.value = e.message
+  } finally {
+    ricalcolandoSeeding.value = false
+  }
+}
+
 // --- Portafoglio capitani: reset del credito al credito iniziale configurato ---
 const creditoIniziale = computed(
   () => tabelle.configurazioni.dati.value.find((c) => c.chiave === 'credito_iniziale')?.valore ?? '…',
@@ -431,6 +450,13 @@ const valore = (v) => (v === null || v === undefined || v === '' ? '—' : v)
       </div>
 
       <div v-else-if="tab === 'iscritti'" id="pannello-iscritti" class="scheda__corpo" role="tabpanel" aria-labelledby="tab-iscritti">
+        <div class="barra-azioni">
+          <button type="button" class="btn" :disabled="ricalcolandoSeeding" @click="ricalcolaSeeding">
+            {{ ricalcolandoSeeding ? 'Calcolo…' : "Ricalcola ELO e seeding (ELO 1v1 più alto)" }}
+          </button>
+        </div>
+        <p v-if="messaggioSeeding" class="muto piccolo" role="status">{{ messaggioSeeding }}</p>
+
         <StatoDati
           :caricamento="tabelle.iscritti.caricamento.value"
           :errore="tabelle.iscritti.errore.value"

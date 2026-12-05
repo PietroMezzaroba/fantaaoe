@@ -8,8 +8,22 @@ import PaladinoAoe from '../componenti/PaladinoAoe.vue'
 import NumeroVivo from '../componenti/NumeroVivo.vue'
 import ConfermaIscrizione from '../componenti/ConfermaIscrizione.vue'
 
-// Fatti dall'handbook del Fanta Age 2025 (5ª edizione) e dai fogli 2024 e 2025.
-const HANDBOOK = 'https://docs.google.com/document/d/1l6GwnV2-LH0DC-zBCRcFXmZbd14KPQopuweMsNGHitM/edit?usp=sharing'
+// Fatti dall'handbook del Fanta Age 2026 (6ª edizione: https://docs.google.com/document/d/1PfB-o_OjETlMBRBDrHFtngUyFN8aPKXzw_cbhf8b0IY) e dai fogli 2024 e 2025.
+const HANDBOOK = 'https://docs.google.com/document/d/1PfB-o_OjETlMBRBDrHFtngUyFN8aPKXzw_cbhf8b0IY/edit'
+
+// Date della 6ª edizione (annuncio di Null del 05/12/2026).
+const DATE_2026 = {
+  apertura: new Date('2026-12-05T00:00:00+01:00'),
+  chiusura: new Date('2026-12-13T23:59:00+01:00'),
+}
+const adesso = Date.now()
+const iscrizioniAperte = adesso >= DATE_2026.apertura.getTime() && adesso <= DATE_2026.chiusura.getTime()
+const iscrizioniDaAprire = adesso < DATE_2026.apertura.getTime()
+const quando = iscrizioniAperte
+  ? 'Iscrizioni aperte: chiudono il 13 dicembre 2026 alle 23:59 · asta dei capitani il 21 o il 23 dicembre · si gioca dal 1° gennaio'
+  : iscrizioniDaAprire
+    ? 'Sesta edizione: iscrizioni dal 5 al 13 dicembre 2026'
+    : 'Sesta edizione: iscrizioni chiuse il 13 dicembre 2026'
 
 const fasce = [
   ['A', 'I tre seed più alti della rosa'],
@@ -74,9 +88,7 @@ const descrizioneBarre = computed(() => {
         <h1 id="titolo-apertura">FantaAge</h1>
         <p class="lead">Il torneo a squadre di AoE Italia. I capitani comprano la rosa all'asta.</p>
         <a :href="HANDBOOK" class="btn btn--linea btn--grande" target="_blank" rel="noopener">Il regolamento</a>
-        <p class="apertura__quando">
-          Sesta edizione: da metà dicembre 2026, date precise in arrivo
-        </p>
+        <p class="apertura__quando">{{ quando }}</p>
         <p class="lead">
           Vuoi iscriverti a questo fantastico torneo?
         </p>
