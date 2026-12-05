@@ -25,13 +25,18 @@ public class IscrittiPubblicoController : ControllerBase
         if (db is null) return Results.Problem("Database non configurato", statusCode: 503);
 
         await using var c = await db.OpenConnectionAsync();
+
+        // Prima che l'asta cominci le rose non esistono: la colonna "squadra" resta vuota (le squadre di prova non si mostrano)
+        var stato = await c.ExecuteScalarAsync<string?>("select valore from fanta_torneo.configurazioni where chiave = 'stato_globale_asta'");
+        var mostraSquadre = stato is not ("iscrizione" or "fine iscrizione");
+
         var righe = await c.QueryAsync("""
             select coalesce(i.nickname, u.discord_nome, 'senza nome') as nick,
                    coalesce(g.elo_1v1_massimo_storico, g.elo_1v1) as "elo1v1",
                    g.player_id as "playerId",
                    i.fascia,
                    i.seeding,
-                   sq.nome as squadra,
+                   case when @mostraSquadre then sq.nome else null end as squadra,
                    i.stato_validazione as stato,
                    i.data_iscrizione as "iscrittoIl"
             from fanta_torneo.utenti_iscritti i
@@ -46,7 +51,7 @@ public class IscrittiPubblicoController : ControllerBase
                 limit 1
             ) sq on true
             order by i.data_iscrizione, lower(coalesce(i.nickname, u.discord_nome, ''))
-            """);
+            """, new { mostraSquadre });
         return Results.Ok(righe);
     }
 }
