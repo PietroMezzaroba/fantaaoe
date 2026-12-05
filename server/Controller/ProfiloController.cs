@@ -15,9 +15,11 @@ namespace FantaAoe.Api.Controllers;
 public class ProfiloController : ControllerBase
 {
     private readonly NpgsqlDataSource? db;
+    private readonly ILogger<ProfiloController> log;
 
-    public ProfiloController(NpgsqlDataSource? db = null)
+    public ProfiloController(ILogger<ProfiloController> log, NpgsqlDataSource? db = null)
     {
+        this.log = log;
         this.db = db;
     }
 
@@ -116,17 +118,25 @@ public class ProfiloController : ControllerBase
         await RegistraUtenteDiscord(db, User);
 
         await using var c = await db.OpenConnectionAsync();
-        if (!await IscrizioniAperte(c))
-            return Results.Json(new { errore = "Le iscrizioni al Fanta Age sono disattive." }, statusCode: 403);
         var nick = NomeUtente(User);
+        // ogni tentativo resta nel log (journald sul Q6A): «ISCRIZIONE <esito> <nome> (<id>)»
+        if (!await IscrizioniAperte(c))
+        {
+            log.LogWarning("ISCRIZIONE rifiutata-chiuse {Nome} ({Id})", nick, did);
+            return Results.Json(new { errore = "Le iscrizioni al Fanta Age sono disattive." }, statusCode: 403);
+        }
         var inserite = await c.ExecuteAsync("""
             insert into fanta_torneo.utenti_iscritti (id_discord, id_squadra, nickname, fascia, seeding)
             values (@did, null, @nick, 'da_calcolare', 0)
             on conflict (id_discord) do nothing
             """, new { did, nick });
         if (inserite == 0)
+        {
+            log.LogInformation("ISCRIZIONE gia-iscritto {Nome} ({Id})", nick, did);
             return Results.BadRequest(new { errore = "Risulti già iscritto al FantaAge." });
+        }
 
+        log.LogInformation("ISCRIZIONE ok {Nome} ({Id})", nick, did);
         InviaWebhook($"📝 Nuova iscrizione al FantaAge: **{nick}**");
         return Results.Ok(new { ok = true, stato_validazione = "in_validazione" });
     }
