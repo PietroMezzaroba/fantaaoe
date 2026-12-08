@@ -33,12 +33,17 @@ export function impostaAudioAbilitato(acceso) {
 }
 
 let ctx = null
+// true quando il contesto audio è sbloccato: l'ambiente sonoro parte solo allora
+export const audioSbloccato = ref(false)
 
 function ottieniCtx() {
   if (!ctx) {
     const AudioCtx = window.AudioContext || window.webkitAudioContext
     if (!AudioCtx) return null
     ctx = new AudioCtx()
+    // l'ambiente sonoro aspetta che il browser sblocchi l'audio (primo gesto dell'utente)
+    ctx.onstatechange = () => { audioSbloccato.value = ctx.state === 'running' }
+    audioSbloccato.value = ctx.state === 'running'
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
   return ctx
@@ -312,4 +317,308 @@ export function suonoHover() {
   osc.connect(g).connect(c.destination)
   osc.start(now)
   osc.stop(now + 0.045)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Suoni dell'esperienza "immersiva" (09/12/2026): tutti generati qui, niente file. Molto bassi, seguono muto e volume,
+// e partono solo dopo il primo gesto dell'utente (il browser tiene il contesto audio sospeso fino ad allora).
+
+// Suoni d'ambiente (fuoco, vento, brusio): interruttore nel controllo audio, resta nel browser
+export const ambienteAttivo = ref(localStorage.getItem('fantaage_ambiente') !== '0')
+export function impostaAmbiente(acceso) {
+  ambienteAttivo.value = acceso
+  localStorage.setItem('fantaage_ambiente', acceso ? '1' : '0')
+}
+
+// volume degli effetti: segue il cursore ma non scende sotto una soglia udibile (la musica YouTube parte bassa, al 22 %)
+function volEffetti() {
+  return volumeAudio.value <= 0 ? 0 : Math.max(0.4, scalaGain())
+}
+
+function ctxPronto() {
+  if (!audioAttivo.value) return null
+  const c = ottieniCtx()
+  if (!c) return null
+  audioSbloccato.value = c.state === 'running'
+  return c.state === 'running' ? c : null
+}
+
+// rumore bianco riusato (2 s): base di pergamena, legno, vento e fuoco
+let bufRumore = null
+function rumore(c) {
+  if (bufRumore && bufRumore.sampleRate === c.sampleRate) return bufRumore
+  bufRumore = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
+  const d = bufRumore.getChannelData(0)
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  return bufRumore
+}
+
+// una nota breve e morbida (inviluppo veloce in salita, lungo in discesa)
+function nota(c, { freq, tipo = 'sine', t0, dur, vol, filtro }) {
+  const osc = c.createOscillator()
+  osc.type = tipo
+  osc.frequency.setValueAtTime(freq, t0)
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, t0)
+  g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.02, dur / 4))
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
+  let nodo = osc.connect(g)
+  if (filtro) {
+    const lp = c.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = filtro
+    nodo = g.connect(lp)
+  }
+  nodo.connect(c.destination)
+  osc.start(t0)
+  osc.stop(t0 + dur + 0.05)
+}
+
+// fruscio di pergamena che si gira: rumore filtrato in alto, con un tremolio di carta
+function pergamena(c, t0, vol) {
+  const src = c.createBufferSource()
+  src.buffer = rumore(c)
+  const bp = c.createBiquadFilter()
+  bp.type = 'bandpass'
+  bp.frequency.setValueAtTime(2600, t0)
+  bp.frequency.exponentialRampToValueAtTime(1500, t0 + 0.24)
+  bp.Q.value = 0.8
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, t0)
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.04)
+  g.gain.setValueAtTime(vol * 0.55, t0 + 0.09)
+  g.gain.linearRampToValueAtTime(vol * 0.9, t0 + 0.13)
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28)
+  src.connect(bp).connect(g).connect(c.destination)
+  src.start(t0, Math.random() * 1.5)
+  src.stop(t0 + 0.3)
+}
+
+// Cambio pagina: pergamena + una piccola nota della sezione (moneta sull'asta, corno lontano in classifica,
+// campanella sugli iscritti, liuto altrove)
+export function suonoPagina(percorso = '/') {
+  const c = ctxPronto()
+  if (!c) return
+  const now = c.currentTime + 0.01
+  const vol = volEffetti()
+  pergamena(c, now, 0.07 * vol)
+  const t = now + 0.12
+  if (percorso.startsWith('/asta')) {
+    nota(c, { freq: 1568, t0: t, dur: 0.25, vol: 0.05 * vol })
+    nota(c, { freq: 2093, t0: t + 0.06, dur: 0.3, vol: 0.045 * vol })
+  } else if (/^\/(classifica|giocatore|partite|partita)/.test(percorso)) {
+    nota(c, { freq: 196, tipo: 'sawtooth', t0: t, dur: 0.7, vol: 0.04 * vol, filtro: 700 })
+    nota(c, { freq: 293.66, tipo: 'sawtooth', t0: t + 0.18, dur: 0.8, vol: 0.035 * vol, filtro: 800 })
+  } else if (percorso.startsWith('/iscritti')) {
+    // campanella: parziali non armoniche che si spengono a velocità diverse
+    ;[[1318.5, 1], [3165, 0.35], [4430, 0.18]].forEach(([f, k], i) => nota(c, { freq: f, t0: t, dur: 0.9 - i * 0.25, vol: 0.05 * vol * k }))
+  } else {
+    nota(c, { freq: 392, tipo: 'triangle', t0: t, dur: 0.45, vol: 0.05 * vol, filtro: 1800 })
+    nota(c, { freq: 587.33, tipo: 'triangle', t0: t + 0.07, dur: 0.5, vol: 0.035 * vol, filtro: 1800 })
+  }
+}
+
+// «tok» di legno sui bottoni: un colpo corto e sordo
+let ultimoClic = 0
+export function suonoClic() {
+  const adesso = performance.now()
+  if (adesso - ultimoClic < 60) return
+  ultimoClic = adesso
+  const c = ctxPronto()
+  if (!c) return
+  const now = c.currentTime
+  const vol = volEffetti()
+  const osc = c.createOscillator()
+  osc.type = 'sine'
+  osc.frequency.setValueAtTime(240, now)
+  osc.frequency.exponentialRampToValueAtTime(140, now + 0.05)
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, now)
+  g.gain.linearRampToValueAtTime(0.13 * vol, now + 0.004)
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.07)
+  osc.connect(g).connect(c.destination)
+  osc.start(now)
+  osc.stop(now + 0.08)
+  const src = c.createBufferSource()
+  src.buffer = rumore(c)
+  const bp = c.createBiquadFilter()
+  bp.type = 'bandpass'
+  bp.frequency.value = 1800
+  bp.Q.value = 3
+  const gn = c.createGain()
+  gn.gain.setValueAtTime(0.045 * vol, now)
+  gn.gain.exponentialRampToValueAtTime(0.0001, now + 0.025)
+  src.connect(bp).connect(gn).connect(c.destination)
+  src.start(now, Math.random())
+  src.stop(now + 0.03)
+}
+
+// Corno per una nuova iscrizione: due note (Re, La) con un leggero vibrato, calde e non squillanti
+export function suonoCorno() {
+  const c = ctxPronto()
+  if (!c) return
+  const now = c.currentTime + 0.02
+  const vol = volEffetti()
+  ;[[293.66, 0, 0.55], [440, 0.42, 1.1]].forEach(([f, dt, dur]) => {
+    const t0 = now + dt
+    const osc = c.createOscillator()
+    osc.type = 'sawtooth'
+    osc.frequency.setValueAtTime(f * 0.985, t0)
+    osc.frequency.linearRampToValueAtTime(f, t0 + 0.08)
+    const vib = c.createOscillator()
+    vib.frequency.value = 5
+    const vibG = c.createGain()
+    vibG.gain.value = f * 0.006
+    vib.connect(vibG).connect(osc.frequency)
+    const lp = c.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(500, t0)
+    lp.frequency.linearRampToValueAtTime(1300, t0 + 0.12)
+    lp.frequency.exponentialRampToValueAtTime(600, t0 + dur)
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.0001, t0)
+    g.gain.linearRampToValueAtTime(0.1 * vol, t0 + 0.1)
+    g.gain.setValueAtTime(0.1 * vol, t0 + dur - 0.25)
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
+    osc.connect(lp).connect(g).connect(c.destination)
+    osc.start(t0); vib.start(t0)
+    osc.stop(t0 + dur + 0.05); vib.stop(t0 + dur + 0.05)
+  })
+}
+
+// ---------- ambiente sonoro per pagina: fuoco, vento, brusio ----------
+// Un solo ambiente per volta, con dissolvenza incrociata di ~1,5 s al cambio. Volume molto sotto la musica.
+let ambiente = null // { tipo, uscita (GainNode), ferma() }
+
+function costruisciFuoco(c, uscita) {
+  // brusio caldo di fondo + scoppiettii casuali
+  const src = c.createBufferSource()
+  src.buffer = rumore(c)
+  src.loop = true
+  const lp = c.createBiquadFilter()
+  lp.type = 'lowpass'
+  lp.frequency.value = 420
+  const g = c.createGain()
+  g.gain.value = 0.5
+  src.connect(lp).connect(g).connect(uscita)
+  src.start()
+  let timer = null
+  const scoppio = () => {
+    const t = c.currentTime
+    const s = c.createBufferSource()
+    s.buffer = rumore(c)
+    const bp = c.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.value = 1200 + Math.random() * 2500
+    bp.Q.value = 2
+    const gs = c.createGain()
+    const forza = 0.25 + Math.random() * 0.6
+    gs.gain.setValueAtTime(forza, t)
+    gs.gain.exponentialRampToValueAtTime(0.0001, t + 0.015 + Math.random() * 0.03)
+    s.connect(bp).connect(gs).connect(uscita)
+    s.start(t, Math.random() * 1.8)
+    s.stop(t + 0.06)
+    timer = setTimeout(scoppio, 60 + Math.random() * (Math.random() < 0.2 ? 900 : 260))
+  }
+  scoppio()
+  return () => { clearTimeout(timer); try { src.stop() } catch {} }
+}
+
+function costruisciVento(c, uscita) {
+  // rumore che passa da un filtro passa-banda che si sposta lentamente: raffiche morbide
+  const src = c.createBufferSource()
+  src.buffer = rumore(c)
+  src.loop = true
+  const bp = c.createBiquadFilter()
+  bp.type = 'bandpass'
+  bp.frequency.value = 420
+  bp.Q.value = 1.4
+  const lfo = c.createOscillator()
+  lfo.frequency.value = 0.07
+  const lfoG = c.createGain()
+  lfoG.gain.value = 240
+  lfo.connect(lfoG).connect(bp.frequency)
+  const raffica = c.createOscillator()
+  raffica.frequency.value = 0.11
+  const raffG = c.createGain()
+  raffG.gain.value = 0.35
+  const g = c.createGain()
+  g.gain.value = 0.65
+  raffica.connect(raffG).connect(g.gain)
+  src.connect(bp).connect(g).connect(uscita)
+  src.start(); lfo.start(); raffica.start()
+  return () => { try { src.stop(); lfo.stop(); raffica.stop() } catch {} }
+}
+
+function costruisciBrusio(c, uscita) {
+  // folla lontana: tre "voci" di rumore filtrato sulle formanti della voce, con sillabe a ritmo irregolare
+  const fermi = []
+  ;[[500, 0.9], [1100, 0.6], [2400, 0.25]].forEach(([f, k], i) => {
+    const src = c.createBufferSource()
+    src.buffer = rumore(c)
+    src.loop = true
+    const bp = c.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.value = f
+    bp.Q.value = 5
+    const g = c.createGain()
+    g.gain.value = 0.0001
+    src.connect(bp).connect(g).connect(uscita)
+    src.start(c.currentTime, i * 0.5)
+    let timer = null
+    const sillaba = () => {
+      const t = c.currentTime
+      const durata = 0.12 + Math.random() * 0.25
+      g.gain.cancelScheduledValues(t)
+      g.gain.setTargetAtTime(k * (0.4 + Math.random() * 0.8), t, 0.04)
+      g.gain.setTargetAtTime(k * 0.15, t + durata, 0.06)
+      bp.frequency.setTargetAtTime(f * (0.8 + Math.random() * 0.45), t, 0.05)
+      timer = setTimeout(sillaba, (durata + Math.random() * 0.2) * 1000)
+    }
+    sillaba()
+    fermi.push(() => { clearTimeout(timer); try { src.stop() } catch {} })
+  })
+  return () => fermi.forEach((f) => f())
+}
+
+const COSTRUTTORI = { fuoco: costruisciFuoco, vento: costruisciVento, brusio: costruisciBrusio }
+// livello di ogni ambiente rispetto al volume generale (il brusio a parità di gain si sente di più)
+const LIVELLO = { fuoco: 0.1, vento: 0.075, brusio: 0.06 }
+
+export function ambientePerPercorso(percorso = '/') {
+  if (percorso.startsWith('/admin')) return null
+  if (percorso.startsWith('/asta')) return 'brusio'
+  if (/^\/(classifica|giocatore|partite|partita|civilta|iscritti)/.test(percorso)) return 'vento'
+  return 'fuoco'
+}
+
+function livelloAmbiente(tipo) {
+  return LIVELLO[tipo] * volEffetti()
+}
+
+// tipo null = silenzio. Si può chiamare spesso: se l'ambiente è già quello giusto aggiusta solo il volume.
+export function impostaAmbienteSonoro(tipo) {
+  const c = tipo ? ctxPronto() : ctx
+  if (ambiente && ambiente.tipo === tipo) {
+    if (c) ambiente.uscita.gain.setTargetAtTime(livelloAmbiente(tipo), c.currentTime, 0.3)
+    return
+  }
+  if (ambiente && ctx) {
+    const vecchio = ambiente
+    const t = ctx.currentTime
+    vecchio.uscita.gain.cancelScheduledValues(t)
+    vecchio.uscita.gain.setTargetAtTime(0.0001, t, 0.4)
+    setTimeout(() => { vecchio.ferma(); try { vecchio.uscita.disconnect() } catch {} }, 2000)
+  }
+  ambiente = null
+  if (!tipo || !c) return
+  const uscita = c.createGain()
+  uscita.gain.value = 0.0001
+  const lp = c.createBiquadFilter()
+  lp.type = 'lowpass'
+  lp.frequency.value = tipo === 'brusio' ? 1800 : 6000
+  uscita.connect(lp).connect(c.destination)
+  const ferma = COSTRUTTORI[tipo](c, uscita)
+  uscita.gain.setTargetAtTime(livelloAmbiente(tipo), c.currentTime + 0.2, 0.6)
+  ambiente = { tipo, uscita, ferma }
 }

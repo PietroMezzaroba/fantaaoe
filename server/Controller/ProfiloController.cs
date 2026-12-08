@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.AspNetCore.SignalR;
 using Npgsql;
 using static FantaAoe.Api.TorneoUtil;
 
@@ -16,10 +17,12 @@ public class ProfiloController : ControllerBase
 {
     private readonly NpgsqlDataSource? db;
     private readonly ILogger<ProfiloController> log;
+    private readonly IHubContext<AstaHub> hub;
 
-    public ProfiloController(ILogger<ProfiloController> log, NpgsqlDataSource? db = null)
+    public ProfiloController(ILogger<ProfiloController> log, IHubContext<AstaHub> hub, NpgsqlDataSource? db = null)
     {
         this.log = log;
+        this.hub = hub;
         this.db = db;
     }
 
@@ -138,6 +141,8 @@ public class ProfiloController : ControllerBase
 
         log.LogInformation("ISCRIZIONE ok {Nome} ({Id})", nick, did);
         InviaWebhook($"📝 Nuova iscrizione al FantaAge: **{nick}**");
+        // in diretta a tutti i visitatori (avviso col corno, riga nuova in /iscritti): solo il nome, come nell'elenco pubblico
+        try { await hub.Clients.All.SendAsync("nuovaIscrizione", new { nick }); } catch { /* l'iscrizione è già salvata */ }
         return Results.Ok(new { ok = true, stato_validazione = "in_validazione" });
     }
 

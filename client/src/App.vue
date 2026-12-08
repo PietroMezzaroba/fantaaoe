@@ -9,6 +9,8 @@ import BarraAudio from './componenti/BarraAudio.vue'
 import { audioAbilitato } from './suoni.js'
 import EffettiUi from './componenti/EffettiUi.vue'
 import AccessoSviluppo from './componenti/AccessoSviluppo.vue'
+import Atmosfera from './componenti/Atmosfera.vue'
+import AvvisoIscrizione from './componenti/AvvisoIscrizione.vue'
 
 const route = useRoute()
 const handbook = ref(null)
@@ -122,6 +124,8 @@ onBeforeUnmount(() => {
     </div>
   </footer>
   <EffettiUi />
+  <Atmosfera />
+  <AvvisoIscrizione />
   <AccessoSviluppo v-if="sessione.loginSviluppo" />
   </template>
 </template>

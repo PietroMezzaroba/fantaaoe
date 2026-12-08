@@ -1,7 +1,9 @@
 <script setup>
 // Le tre facce di un'area che carica dati: caricamento (scheletro), errore (con riprova), vuoto.
-// Quando i dati ci sono, mostra lo slot.
-defineProps({
+// Quando i dati ci sono, mostra lo slot. La prima volta che arrivano, le righe delle tabelle entrano in cascata
+// (movimento.css, [data-entrata]); quando i dati si aggiornano dopo, niente: entrano solo all'arrivo nella pagina.
+import { ref, watch } from 'vue'
+const props = defineProps({
   caricamento: Boolean,
   errore: String,
   vuoto: Boolean,
@@ -9,6 +11,19 @@ defineProps({
   testoVuoto: { type: String, default: 'Qui non c\'è ancora niente.' },
 })
 defineEmits(['riprova'])
+
+const entrata = ref(false)
+let fatta = false
+watch(
+  () => props.caricamento,
+  (carica) => {
+    if (carica || fatta) return
+    fatta = true
+    entrata.value = true
+    setTimeout(() => { entrata.value = false }, 1200)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -24,5 +39,5 @@ defineEmits(['riprova'])
     <span>{{ testoVuoto }}</span>
     <slot name="vuoto" />
   </div>
-  <slot v-else />
+  <div v-else class="stato-dati" :data-entrata="entrata ? '' : null"><slot /></div>
 </template>
