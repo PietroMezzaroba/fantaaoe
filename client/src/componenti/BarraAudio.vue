@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { audioAttivo, volumeAudio, suonoIngresso, avvioRichiesto } from '../suoni.js'
+import { audioAttivo, volumeAudio, suonoIngresso, avvioRichiesto, ambienteAttivo, impostaAmbiente } from '../suoni.js'
 
 const tracce = [
   { id: 'jrrr7w4wz18', nome: 'Age of Kings (1999)', inizio: 20 },
@@ -220,6 +220,10 @@ onUnmounted(() => {
         <span class="piccolo muto">Volume {{ volumeAudio }}%</span>
         <input type="range" min="0" max="100" :value="volumeAudio" @input="cambiaVolume" />
       </label>
+      <label class="audio-ambiente">
+        <input type="checkbox" :checked="ambienteAttivo" @change="impostaAmbiente($event.target.checked)" />
+        <span class="piccolo">Suoni d'ambiente (fuoco, vento, folla dell'asta)</span>
+      </label>
       <div class="azioni-inline">
         <button type="button" class="btn btn--linea btn--sm" @click="cambiaTraccia">Cambia OST</button>
         <button type="button" class="btn btn--linea btn--sm" @click="suonoIngresso()">Riprova fuoco</button>
@@ -232,3 +236,7 @@ onUnmounted(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.audio-ambiente { display: flex; gap: var(--space-xs); align-items: center; cursor: pointer; }
+</style>

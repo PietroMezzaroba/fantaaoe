@@ -44,3 +44,28 @@
 
 /* i numeri che scorrono non cambiano larghezza mentre contano */
 .numero-vivo { font-variant-numeric: tabular-nums; }
+
+/* ---------- righe delle tabelle che entrano in cascata (StatoDati, solo al primo arrivo dei dati) ---------- */
+.stato-dati { display: contents; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-entrata] tbody tr { animation: riga-entra var(--dur-long) var(--ease-out) both; animation-delay: 360ms; }
+  [data-entrata] tbody tr:nth-child(1) { animation-delay: 0ms; }
+  [data-entrata] tbody tr:nth-child(2) { animation-delay: 30ms; }
+  [data-entrata] tbody tr:nth-child(3) { animation-delay: 60ms; }
+  [data-entrata] tbody tr:nth-child(4) { animation-delay: 90ms; }
+  [data-entrata] tbody tr:nth-child(5) { animation-delay: 120ms; }
+  [data-entrata] tbody tr:nth-child(6) { animation-delay: 150ms; }
+  [data-entrata] tbody tr:nth-child(7) { animation-delay: 180ms; }
+  [data-entrata] tbody tr:nth-child(8) { animation-delay: 210ms; }
+  [data-entrata] tbody tr:nth-child(9) { animation-delay: 240ms; }
+  [data-entrata] tbody tr:nth-child(10) { animation-delay: 270ms; }
+  [data-entrata] tbody tr:nth-child(11) { animation-delay: 300ms; }
+  [data-entrata] tbody tr:nth-child(12) { animation-delay: 330ms; }
+}
+@keyframes riga-entra { from { opacity: 0; transform: translateY(6px); } }
+
+/* ---------- riga appena arrivata in diretta (Iscritti) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  tr.riga-nuova { animation: riga-nuova 2.4s var(--ease-out) both; }
+}
+@keyframes riga-nuova { from { background-color: color-mix(in oklab, var(--color-fuoco) 28%, transparent); } }

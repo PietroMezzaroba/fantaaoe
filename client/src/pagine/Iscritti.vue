@@ -3,11 +3,12 @@
 // Dati: GET /api/iscritti (pubblico, senza login).
 // Ogni colonna si ordina con un clic sul titolo (un secondo clic inverte il verso); ordine e verso stanno nell'indirizzo,
 // così un link condiviso apre la stessa vista. Senza scelta resta l'ordine di iscrizione.
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, elo, data } from '../api.js'
 import { statoIscrizioni, TESTO_ISCRIZIONI } from '../torneo.js'
 import StatoDati from '../componenti/StatoDati.vue'
+import { ascoltaIscrizioni } from '../astaLive.js'
 
 const testoDate = TESTO_ISCRIZIONI[statoIscrizioni()]
 const route = useRoute()
@@ -54,6 +55,17 @@ async function carica() {
   }
 }
 onMounted(carica)
+
+// qualcuno si iscrive mentre la pagina è aperta: si rilegge l'elenco e la sua riga si illumina per un attimo
+const nuovo = ref('')
+let spegniNuovo = 0
+const smetti = ascoltaIscrizioni(async ({ nick } = {}) => {
+  try { iscritti.value = await api('iscritti') } catch { return }
+  nuovo.value = nick || ''
+  clearTimeout(spegniNuovo)
+  spegniNuovo = setTimeout(() => { nuovo.value = '' }, 2600)
+})
+onBeforeUnmount(() => { smetti(); clearTimeout(spegniNuovo) })
 
 const righe = computed(() => {
   const q = cerca.value.trim().toLowerCase()
@@ -106,7 +118,7 @@ const confermati = computed(() => iscritti.value.filter((i) => i.stato === 'vali
           </tr>
         </thead>
         <tbody>
-          <tr v-for="i in righe" :key="i.nick + (i.iscrittoIl || '')">
+          <tr v-for="i in righe" :key="i.nick + (i.iscrittoIl || '')" :class="{ 'riga-nuova': nuovo && i.nick === nuovo }">
             <td class="nome">
               <RouterLink v-if="i.playerId" :to="'/giocatore/' + i.playerId">{{ i.nick }}</RouterLink>
               <span v-else>{{ i.nick }}</span>

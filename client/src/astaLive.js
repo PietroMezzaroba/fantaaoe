@@ -8,6 +8,7 @@ import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
 const ascoltatori = new Set()
 const ascoltatoriOnline = new Set()
 const ascoltatoriRuoli = new Set()
+const ascoltatoriIscrizioni = new Set()
 let sitoAttivo = 0 // quante radici dell'app tengono viva la presenza sul sito (0 o 1)
 let pagineConElenco = 0 // quante pagine con l'elenco dei capitani sono aperte (di solito 0 o 1)
 let paginaCorrente = '/'
@@ -70,6 +71,8 @@ function avvia() {
   c.on('ruoliAggiornati', (ruoli) => {
     ascoltatoriRuoli.forEach((fn) => fn(ruoli))
   })
+  // qualcuno si è appena iscritto al FantaAge ({ nick }): avviso col corno e riga nuova in /iscritti
+  c.on('nuovaIscrizione', (dati) => ascoltatoriIscrizioni.forEach((fn) => fn(dati)))
 
   c.onreconnecting(() => {
     if (connessione === c) impostaStato('riconnessione')
@@ -186,6 +189,14 @@ export function ascoltaAsta(ascoltatore) {
     chiudiSeInutile()
   }
 }
+
+// Nuove iscrizioni in diretta (tutti i visitatori: il canale è già aperto per la presenza sul sito)
+export function ascoltaIscrizioni(fn) {
+  ascoltatoriIscrizioni.add(fn)
+  return () => { ascoltatoriIscrizioni.delete(fn) }
+}
+// solo in sviluppo: simula una nuova iscrizione dalla console (window.__provaIscrizione('Nome'))
+if (import.meta.env.DEV) window.__provaIscrizione = (nick) => ascoltatoriIscrizioni.forEach((fn) => fn({ nick }))
 
 // Notifica in tempo reale quando cambiano i ruoli dell'utente connesso (es. promosso capitano o admin)
 export function ascoltaRuoli(fn) {
