@@ -26,7 +26,7 @@ async function carica(silenzioso = false) {
     const squadre = await api('asta/squadre')
     capitani.value = squadre
       .filter((s) => s.capitano)
-      .map((s) => ({ id: s.id, idCapitano: s.idCapitano, nome: s.capitano, credito: s.credito, ordine: s.ordine }))
+      .map((s) => ({ id: s.id, idCapitano: s.idCapitano, nome: s.capitano, credito: s.credito, massimo: s.massimo, ordine: s.ordine }))
       // in ordine di flusso dell'asta (asta_ordine_capitani.ordine); chi non ha un ordine (0) va in fondo
       .sort((a, b) => (a.ordine || Infinity) - (b.ordine || Infinity) || a.id - b.id)
   } catch (e) {
@@ -161,10 +161,17 @@ const messaggi = computed(() => {
 // offerta: i tasti mostrano e inviano un importo (puntata massima + 1, + 3, + 5), oppure un importo scritto a mano.
 // Il server scarta ogni importo non superiore alla massima del momento; in ogni caso poi si fa il refresh dei dati.
 const offerta = ref('')
-// il proprio credito (se si è un capitano): è il massimo che si può offrire
-const mioCredito = computed(() => capitani.value.find((c) => c.idCapitano === sessione.discordId)?.credito ?? null)
+// il proprio credito (se si è un capitano) e il massimo che si può offrire: il server tiene da parte 1 per ogni posto
+// che resterà libero in squadra (giocatori_per_squadra), così nessuno resta senza moneta a metà asta
+const mioCapitano = computed(() => capitani.value.find((c) => c.idCapitano === sessione.discordId) ?? null)
+const mioCredito = computed(() => mioCapitano.value?.credito ?? null)
 const offertaMinima = computed(() => puntataMassima.value + 1)
-const offertaMassima = computed(() => mioCredito.value)
+const offertaMassima = computed(() => {
+  const c = mioCapitano.value
+  if (!c || c.credito == null) return null
+  return c.massimo ?? 0 // null dal server = squadra completa: niente offerte
+})
+const riserva = computed(() => (mioCredito.value != null && offertaMassima.value != null ? mioCredito.value - offertaMassima.value : 0))
 const offertaValida = computed(
   () => Number.isInteger(offerta.value) && offerta.value >= offertaMinima.value && (offertaMassima.value === null || offerta.value <= offertaMassima.value),
 )
@@ -321,6 +328,9 @@ const spazi = (c) => {
           />
           <button type="submit" class="btn" :disabled="!offertaValida || !possoOffrire">Ok</button>
         </form>
+        <p v-if="riserva > 0" class="puntate__riserva">
+          Puoi arrivare al massimo a <strong>{{ offertaMassima }}</strong>: tieni da parte {{ riserva }} {{ moneta.nome }} per completare la squadra.
+        </p>
         <p v-if="erroreOfferta" class="puntate__errore" role="alert">{{ erroreOfferta }}</p>
       </div>
       <div class="puntate__fatti" aria-labelledby="fatti-titolo">
@@ -442,4 +452,5 @@ const spazi = (c) => {
 /* sotto i 10 secondi il numero batte a ogni secondo */
 .puntate__timer.urgente .puntate__timer-testo { animation: timer-batte 1s var(--ease-out) infinite; }
 @keyframes timer-batte { 0% { transform: scale(1.08); } 40%, 100% { transform: scale(1); } }
+.puntate__riserva { margin: var(--space-xs) 0 0; font-size: var(--text-sm); color: var(--color-muted); }
 </style>

@@ -1,15 +1,19 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { api } from '../api.js'
-import { sessione, impostazioniPredefinite } from '../sessione.js'
+import { sessione, impostazioniPredefinite, linkAccesso, accedi } from '../sessione.js'
 import NuvolaElmo from '../componenti/NuvolaElmo.vue'
 import UnitaAoe from '../componenti/UnitaAoe.vue'
 import PaladinoAoe from '../componenti/PaladinoAoe.vue'
 import NumeroVivo from '../componenti/NumeroVivo.vue'
-import ConfermaIscrizione from '../componenti/ConfermaIscrizione.vue'
+import { iscrizione, apriIscrizione } from '../iscrizione.js'
+import { statoIscrizioni, TESTO_ISCRIZIONI } from '../torneo.js'
 
-// Fatti dall'handbook del Fanta Age 2025 (5ª edizione) e dai fogli 2024 e 2025.
-const HANDBOOK = 'https://docs.google.com/document/d/1l6GwnV2-LH0DC-zBCRcFXmZbd14KPQopuweMsNGHitM/edit?usp=sharing'
+// Fatti dall'handbook del Fanta Age 2026 (6ª edizione: https://docs.google.com/document/d/1PfB-o_OjETlMBRBDrHFtngUyFN8aPKXzw_cbhf8b0IY) e dai fogli 2024 e 2025.
+const HANDBOOK = 'https://docs.google.com/document/d/1PfB-o_OjETlMBRBDrHFtngUyFN8aPKXzw_cbhf8b0IY/edit'
+
+// Date della 6ª edizione in torneo.js, condivise con la pagina /iscritti.
+const quando = TESTO_ISCRIZIONI[statoIscrizioni()]
 
 const fasce = [
   ['A', 'I tre seed più alti della rosa'],
@@ -38,8 +42,8 @@ const albo = [
 const animazioneElmo = computed(() =>
   sessione.caricata ? (sessione.impostazioni?.animazioneIniziale ?? impostazioniPredefinite.animazioneIniziale) : null)
 
-// Iscrizione: serve essere connessi; per ora la conferma chiude soltanto la form
-const confermaAperta = ref(false)
+// Iscrizione: chi non è connesso passa da Discord e torna con ?iscriviti=1, così la conferma si apre da sola
+// (InvitoIscrizione.vue in App.vue); chi è connesso apre subito la conferma.
 
 const stat = ref(null)
 const errore = ref(false)
@@ -74,20 +78,21 @@ const descrizioneBarre = computed(() => {
         <h1 id="titolo-apertura">FantaAge</h1>
         <p class="lead">Il torneo a squadre di AoE Italia. I capitani comprano la rosa all'asta.</p>
         <a :href="HANDBOOK" class="btn btn--linea btn--grande" target="_blank" rel="noopener">Il regolamento</a>
-        <p class="apertura__quando">
-          Sesta edizione: da metà dicembre 2026, date precise in arrivo
-        </p>
+        <p class="apertura__quando">{{ quando }}</p>
         <p class="lead">
           Vuoi iscriverti a questo fantastico torneo?
         </p>
+        <p v-if="sessione.autenticato && iscrizione.giaIscritto" class="lead">Sei iscritto alla sesta edizione.</p>
         <button
+          v-else-if="sessione.autenticato || !sessione.caricata"
           type="button"
-          class="btn btn--linea btn--grande btn--a-capo"
-          :disabled="!sessione.autenticato"
-          @click="confermaAperta = true"
+          class="btn btn--grande btn--a-capo"
+          @click="apriIscrizione"
         >
-          {{ !sessione.caricata || sessione.autenticato ? 'Iscriviti!' : 'Per iscriversi devi prima loggarti' }}
+          Iscriviti!
         </button>
+        <a v-else class="btn btn--grande btn--a-capo" :href="linkAccesso('/?iscriviti=1')" @click="accedi">Accedi con Discord e iscriviti</a>
+        <p class="muto piccolo"><RouterLink to="/iscritti">Guarda chi si è già iscritto</RouterLink></p>
       </div>
       <div class="apertura__scena">
         <NuvolaElmo :centro-x="0.5" :quota="0.95" :animata="animazioneElmo" />
@@ -95,7 +100,6 @@ const descrizioneBarre = computed(() => {
     </div>
   </section>
 
-  <ConfermaIscrizione :aperta="confermaAperta" @chiudi="confermaAperta = false" />
 
   <div class="container">
     <section class="riga" aria-labelledby="titolo-numeri">

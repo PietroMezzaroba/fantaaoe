@@ -8,6 +8,7 @@ const NOMI_PAGINE = {
   '/io': 'La tua pagina',
   '/profilo': 'Impostazioni profilo',
   '/classifica': 'Classifica',
+  '/iscritti': 'Iscritti',
   '/partite': 'Partite',
   '/civilta': 'Civiltà',
   '/torneo': 'Torneo',
