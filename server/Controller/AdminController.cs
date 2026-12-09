@@ -338,6 +338,7 @@ public class AdminController : ControllerBase
     {
         ["credito_iniziale"] = (0, 1000),
         ["timer_asta_secondi"] = (1, 200),
+        ["giocatori_per_squadra"] = (2, 30),
     };
 
     // Restituisce il testo dell'errore se il valore non è ammesso per quella configurazione, altrimenti null
