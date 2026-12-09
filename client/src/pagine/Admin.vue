@@ -247,6 +247,7 @@ function resettaCredito() {
 const regoleConfigurazioni = {
   credito_iniziale: { min: 0, max: 1000 },
   timer_asta_secondi: { min: 1, max: 200 },
+  giocatori_per_squadra: { min: 2, max: 30 },
   fase_flusso_asta: { valori: ['chiamata_giocatore', 'fase di acquisto', 'acquisto fatto'] },
   stato_globale_asta: { valori: ['iscrizione', 'fine iscrizione', 'asta attiva', 'asta terminata', 'torneo avviato - fase 1'] },
 }

@@ -103,6 +103,8 @@ public class AstaController : ControllerBase
             return Results.BadRequest(new { errore = "Non hai un portafoglio per l'asta." });
         if (puntata > credito)
             return Results.BadRequest(new { errore = $"La puntata supera i tuoi {await LeggiValuta(c, tx)} residui ({credito})." });
+        if (await ErroreRiserva(c, tx, io, credito.Value, puntata, "La puntata") is { } erroreRiservaChiamata)
+            return Results.BadRequest(new { errore = erroreRiservaChiamata });
 
         var disponibile = await c.ExecuteScalarAsync<bool>("""
             select exists(select 1 from fanta_torneo.utenti_iscritti i
@@ -525,6 +527,8 @@ public class AstaController : ControllerBase
             return Results.BadRequest(new { errore = "Non hai un portafoglio per l'asta." });
         if (puntata > credito)
             return Results.BadRequest(new { errore = $"L'offerta ({puntata}) supera i tuoi {await LeggiValuta(c)} residui ({credito})." });
+        if (await ErroreRiserva(c, tx, io, credito.Value, puntata, "L'offerta") is { } erroreRiservaOfferta)
+            return Results.BadRequest(new { errore = erroreRiservaOfferta });
 
         await c.ExecuteAsync("""
             insert into fanta_torneo.asta_offerte (id_utente, id_chiamato_da, puntata, data_puntata)
@@ -546,6 +550,51 @@ public class AstaController : ControllerBase
         if (db is null) return Results.Problem("Database non configurato", statusCode: 503);
         await using var c = await db.OpenConnectionAsync();
         return Results.Ok(new { valuta = await LeggiValuta(c) });
+    }
+
+    // Riserva per completare la squadra: ogni capitano deve tenere almeno BerluMinimiPerPosto per ogni posto che gli resterà
+    // libero dopo il giocatore in gioco (giocatori_per_squadra, capitano compreso). Così nessuno resta senza Berlu a metà asta.
+    private const int BerluMinimiPerPosto = 1;
+    private const int GiocatoriPerSquadraPredefiniti = 10;
+
+    private static async Task<int> LeggiGiocatoriPerSquadra(NpgsqlConnection c, NpgsqlTransaction? tx = null)
+    {
+        var v = await c.ExecuteScalarAsync<string?>("select valore from fanta_torneo.configurazioni where chiave = 'giocatori_per_squadra'", transaction: tx);
+        return int.TryParse(v, out var n) && n > 0 ? n : GiocatoriPerSquadraPredefiniti;
+    }
+
+    // Giocatori già nella squadra del capitano, lui compreso (anche se la sua riga di acquisto non c'è)
+    private static Task<int> GiocatoriInSquadra(NpgsqlConnection c, string capitano, NpgsqlTransaction? tx = null) =>
+        c.ExecuteScalarAsync<int>("""
+            select (select count(*) from fanta_torneo.asta_giocatori_acquistati a
+                    join fanta_torneo.squadre s on s.id = a.id_squadra where s.id_capitano = @capitano)::int
+                 + case when exists (select 1 from fanta_torneo.asta_giocatori_acquistati a
+                                     join fanta_torneo.squadre s on s.id = a.id_squadra
+                                     where s.id_capitano = @capitano and a.id_iscritto = @capitano) then 0 else 1 end
+            """, new { capitano }, tx);
+
+    // Il massimo che si può offrire per il prossimo giocatore: il credito meno la riserva per i posti che resteranno liberi.
+    // null = squadra già completa (non si può comprare nessuno).
+    private static int? MassimoOffribile(int credito, int inSquadra, int perSquadra)
+    {
+        if (inSquadra >= perSquadra) return null;
+        var postiDopo = perSquadra - inSquadra - 1;
+        return Math.Max(0, credito - postiDopo * BerluMinimiPerPosto);
+    }
+
+    // Controlla un importo contro la riserva; restituisce il messaggio d'errore oppure null se va bene
+    private static async Task<string?> ErroreRiserva(NpgsqlConnection c, NpgsqlTransaction tx, string io, int credito, int importo, string parola)
+    {
+        var perSquadra = await LeggiGiocatoriPerSquadra(c, tx);
+        var inSquadra = await GiocatoriInSquadra(c, io, tx);
+        var massimo = MassimoOffribile(credito, inSquadra, perSquadra);
+        if (massimo is null) return $"La tua squadra è già completa ({perSquadra} giocatori).";
+        if (importo <= massimo) return null;
+        var valuta = await LeggiValuta(c, tx);
+        var postiDopo = perSquadra - inSquadra - 1;
+        var posti = postiDopo == 1 ? "l'ultimo posto libero" : $"i {postiDopo} posti ancora liberi";
+        return $"{parola} ({importo}) ti lascerebbe senza {valuta} per completare la squadra: devi tenerne almeno {postiDopo * BerluMinimiPerPosto} "
+             + $"per {posti}, quindi puoi arrivare al massimo a {massimo}.";
     }
 
     private static async Task<string> LeggiValuta(NpgsqlConnection c, NpgsqlTransaction? tx = null) =>
@@ -582,6 +631,7 @@ public class AstaController : ControllerBase
 
         // "tu": il giocatore è l'utente connesso (si manda solo questo, non gli id degli altri)
         var io = EAutenticato(User) ? DiscordId(User) : null;
+        var perSquadra = await LeggiGiocatoriPerSquadra(c);
 
         return Results.Ok(squadre.Select(s => new
         {
@@ -591,6 +641,11 @@ public class AstaController : ControllerBase
             s.IdCapitano,
             s.Ordine, // posizione del capitano nel flusso dell'asta (asta_ordine_capitani.ordine; 0 = non assegnata)
             s.Credito, // crediti rimasti: asta_portafoglio_utente.credito_residuo del capitano (null se non ha un portafoglio)
+            // il massimo che il capitano può offrire tenendo 1 per ogni posto che gli resterà libero (null = squadra completa o senza portafoglio)
+            Massimo = s.Credito is int cr && s.IdCapitano is not null
+                ? MassimoOffribile(cr, giocatori[s.Id].Count() + (giocatori[s.Id].Any(g => g.Capitano) ? 0 : 1), perSquadra)
+                : null,
+            PerSquadra = perSquadra,
             Giocatori = giocatori[s.Id].Select(g => new { Nome = g.Nome ?? "", g.Elo, g.Costo, g.Capitano, g.IdAcquisto, g.Eliminabile, Tu = io is not null && g.IdDiscord == io }).ToList(),
         }));
     }
