@@ -42,7 +42,7 @@ const fase = ref('') // fase_flusso_asta
 const idChiamante = ref(null) // capitano che ha fatto la prima offerta (stella)
 const idMigliore = ref(null) // capitano con la puntata più alta (ultima puntata in rosso)
 // la stella: prima della chiamata indica il capitano di turno, poi chi ha fatto la prima offerta
-const motivoStella = computed(() => (fase.value === 'chiamata_giocatore' ? 'Capitano di turno' : 'Ha fatto la prima offerta'))
+const motivoStella = computed(() => (fase.value === 'chiamata giocatore' ? 'Capitano di turno' : 'Ha fatto la prima offerta'))
 const residuoMs = ref(null) // timer in pausa: tempo rimasto (ms); null = non in pausa
 const scadenzaMs = ref(null) // quando scade il timer (ora del server, ms Unix); null = timer non attivo
 const scarto = ref(0) // differenza tra l'orologio del server e quello di questo browser
@@ -108,6 +108,7 @@ watch(scadenzaMs, (v) => {
 }, { immediate: true })
 onBeforeUnmount(() => clearInterval(ticker))
 
+const SOGLIA_ROSSO_MS = 5000
 const inPausa = computed(() => residuoMs.value !== null)
 const timerAttivo = computed(() => scadenzaMs.value !== null || inPausa.value) // in pausa il tempo si vede, fermo
 const restanteMs = computed(() => (inPausa.value ? residuoMs.value : Math.max(0, scadenzaMs.value - (adesso.value + scarto.value))))
@@ -115,11 +116,13 @@ const restanteMs = computed(() => (inPausa.value ? residuoMs.value : Math.max(0,
 const timerTesto = computed(() => {
   if (!timerAttivo.value) return '-'
   const ms = restanteMs.value
+  // da 5 secondi in su si vedono solo i secondi interi (centesimi sempre 00); sotto i 5 secondi anche i centesimi che scorrono
+  if (ms >= SOGLIA_ROSSO_MS) return `${String(Math.ceil(ms / 1000)).padStart(2, '0')}:00`
   const secondi = Math.floor(ms / 1000)
   const centesimi = Math.floor((ms % 1000) / 10)
   return `${String(secondi).padStart(2, '0')}:${String(centesimi).padStart(2, '0')}`
 })
-const timerInScadenza = computed(() => timerAttivo.value && !inPausa.value && restanteMs.value < 10000)
+const timerInScadenza = computed(() => timerAttivo.value && !inPausa.value && restanteMs.value < SOGLIA_ROSSO_MS) // rosso sotto i 5 secondi
 
 // anello del timer: si svuota col tempo. La durata piena non arriva dal server: è quella che il timer aveva
 // quando è ripartito (a ogni chiamata e a ogni offerta si riporta a timer_asta_secondi)
@@ -143,7 +146,7 @@ const messaggi = computed(() => {
   if (inPausa.value) m.push({ chiave: 'pausa', evidenza: true, testo: 'Timer in pausa' })
   // offerta chiusa: si attende che lo streamer prema "Avvia nuova offerta"
   if (fase.value === 'acquisto fatto') m.push({ chiave: 'attesa', evidenza: true, testo: 'In attesa che l\'Admin dia il via alla prossima chiamata' })
-  if (fase.value === 'chiamata_giocatore' && idChiamante.value) {
+  if (fase.value === 'chiamata giocatore' && idChiamante.value) {
     const di = capitani.value.find((x) => x.idCapitano === idChiamante.value)
     if (di) m.push({ chiave: 'turno', evidenza: true, testo: `${di.nome} deve fare la sua chiamata` })
   }
@@ -171,7 +174,6 @@ const offertaMassima = computed(() => {
   if (!c || c.credito == null) return null
   return c.massimo ?? 0 // null dal server = squadra completa: niente offerte
 })
-const riserva = computed(() => (mioCredito.value != null && offertaMassima.value != null ? mioCredito.value - offertaMassima.value : 0))
 const offertaValida = computed(
   () => Number.isInteger(offerta.value) && offerta.value >= offertaMinima.value && (offertaMassima.value === null || offerta.value <= offertaMassima.value),
 )
@@ -326,11 +328,9 @@ const spazi = (c) => {
             aria-label="Importo dell'offerta"
             :disabled="!offerteAperte"
           />
+          <span v-if="offertaMassima !== null" class="puntate__max">Max {{ offertaMassima }} {{ moneta.nome }}</span>
           <button type="submit" class="btn" :disabled="!offertaValida || !possoOffrire">Ok</button>
         </form>
-        <p v-if="riserva > 0" class="puntate__riserva">
-          Puoi arrivare al massimo a <strong>{{ offertaMassima }}</strong>: tieni da parte {{ riserva }} {{ moneta.nome }} per completare la squadra.
-        </p>
         <p v-if="erroreOfferta" class="puntate__errore" role="alert">{{ erroreOfferta }}</p>
       </div>
       <div class="puntate__fatti" aria-labelledby="fatti-titolo">
@@ -452,5 +452,6 @@ const spazi = (c) => {
 /* sotto i 10 secondi il numero batte a ogni secondo */
 .puntate__timer.urgente .puntate__timer-testo { animation: timer-batte 1s var(--ease-out) infinite; }
 @keyframes timer-batte { 0% { transform: scale(1.08); } 40%, 100% { transform: scale(1); } }
-.puntate__riserva { margin: var(--space-xs) 0 0; font-size: var(--text-sm); color: var(--color-muted); }
+/* massimo offribile, tra la casella e il tasto Ok */
+.puntate__max { align-self: center; flex: 0 0 auto; font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; }
 </style>

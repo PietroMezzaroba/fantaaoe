@@ -19,7 +19,7 @@ watch(nascosti, (v) => localStorage.setItem('fantaage_asta_giocatori_nascosti', 
       <div class="asta-capitano__disponibili">
         <button type="button" class="asta-capitano__lista btn btn--linea btn--sm" :aria-expanded="!nascosti" aria-controls="lista-giocatori"
           :title="nascosti ? 'Mostra la lista dei giocatori' : 'Nascondi la lista dei giocatori per allargare le squadre'" @click="nascosti = !nascosti">
-          {{ nascosti ? 'Giocatori ›' : '‹ Nascondi giocatori' }}
+          {{ nascosti ? 'Mostra giocatori ›' : '‹ Nascondi giocatori' }}
         </button>
         <div v-show="!nascosti" id="lista-giocatori" class="asta-capitano__elenco">
           <GiocatoriDisponibili />
@@ -43,10 +43,16 @@ watch(nascosti, (v) => localStorage.setItem('fantaage_asta_giocatori_nascosti', 
 .asta-capitano__puntate { flex: 1 1 0; min-width: 0; height: 100%; min-height: 0; }
 /* lo spazio dei giocatori occupa il 30% della larghezza della colonna destra (il suo contenitore), a partire dal bordo sinistro */
 .asta-capitano__disponibili { flex: 0 0 30%; height: 100%; min-height: 0; display: flex; flex-direction: column; gap: var(--space-xs); }
-.asta-capitano__lista { align-self: flex-start; }
+/* il tasto occupa tutta la larghezza della colonna dei giocatori */
+.asta-capitano__lista { align-self: stretch; }
 .asta-capitano__elenco { flex: 1 1 auto; min-height: 0; }
 /* lista chiusa: le squadre prendono due terzi della larghezza e il bottone resta in una striscia stretta */
 .asta-capitano--senza-lista { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-.asta-capitano--senza-lista .asta-capitano__disponibili { flex: 0 0 auto; }
-.asta-capitano--senza-lista .asta-capitano__lista { writing-mode: vertical-rl; transform: rotate(180deg); padding-block: var(--space-sm); }
+.asta-capitano--senza-lista .asta-capitano__disponibili { flex: 0 0 3.5rem; }
+/* lista chiusa: il tasto diventa una striscia verticale alta quanto la colonna, con la scritta bene in vista */
+.asta-capitano--senza-lista .asta-capitano__lista {
+  flex: 1 1 auto; align-self: stretch; min-height: 0; height: auto;
+  writing-mode: vertical-rl; transform: rotate(180deg); padding: var(--space-md) var(--space-xs);
+  font-size: var(--text-md, 1rem); font-weight: 600; letter-spacing: 0.04em; white-space: nowrap;
+}
 </style>

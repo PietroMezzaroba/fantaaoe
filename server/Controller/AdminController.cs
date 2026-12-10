@@ -148,6 +148,7 @@ public class AdminController : ControllerBase
         await using var c = await db.OpenConnectionAsync();
         var righe = await c.QueryAsync("""
             select u.discord_id as "idDiscord", u.discord_nome as nome, u.verificato,
+                   exists (select 1 from fanta_torneo.utenti_iscritti i where i.id_discord = u.discord_id) as iscritto,
                    rr.chiavi as "ruoli", rr.nomi as "ruoliNomi"
             from fanta_torneo.utenti_discord u
             left join lateral (
@@ -163,6 +164,30 @@ public class AdminController : ControllerBase
 
     // Modifica di un utente: flag "verificato" e insieme dei ruoli (quelli non indicati vengono tolti).
     // Campi omessi (null) = invariati.
+    // L'admin iscrive un utente al torneo: come l'iscrizione dalla homepage (stesso record in utenti_iscritti, da validare a mano),
+    // ma decide lui, quindi vale anche a iscrizioni chiuse.
+    [HttpPost("/api/admin/utenti/{id}/iscrivi")]
+    public async Task<IResult> IscriviUtente(string id)
+    {
+        if (db is null) return Results.Problem("Database non configurato", statusCode: 503);
+        if (!EAutenticato(User)) return Results.Unauthorized();
+        if (!EAdmin(User)) return Results.Forbid();
+
+        await using var c = await db.OpenConnectionAsync();
+        var nome = await c.ExecuteScalarAsync<string?>("select discord_nome from fanta_torneo.utenti_discord where discord_id = @id", new { id });
+        if (nome is null)
+            return Results.NotFound(new { errore = "Utente non trovato." });
+
+        var inserite = await c.ExecuteAsync("""
+            insert into fanta_torneo.utenti_iscritti (id_discord, id_squadra, nickname, fascia, seeding)
+            values (@id, null, @nome, 'da_calcolare', 0)
+            on conflict (id_discord) do nothing
+            """, new { id, nome });
+        if (inserite == 0)
+            return Results.BadRequest(new { errore = $"{nome} risulta già iscritto al FantaAge." });
+        return Results.Ok(new { ok = true, stato_validazione = "in_validazione" });
+    }
+
     [HttpPut("/api/admin/utenti/{id}")]
     public async Task<IResult> ModificaUtente(string id, RichiestaUtente req)
     {
@@ -331,13 +356,14 @@ public class AdminController : ControllerBase
     // Configurazioni con limiti particolari (le altre accettano qualsiasi testo): vanno tenute allineate a regoleConfigurazioni in Admin.vue
     private static readonly Dictionary<string, string[]> ConfigurazioniASceltaFissa = new()
     {
-        ["fase_flusso_asta"] = ["chiamata_giocatore", "fase di acquisto", "acquisto fatto"],
+        ["fase_flusso_asta"] = ["chiamata giocatore", "fase di acquisto", "acquisto fatto"],
         ["stato_globale_asta"] = ["iscrizione", "fine iscrizione", "asta attiva", "asta terminata", "torneo avviato - fase 1"],
     };
     private static readonly Dictionary<string, (int Min, int Max)> ConfigurazioniNumeriInteri = new()
     {
         ["credito_iniziale"] = (0, 1000),
         ["timer_asta_secondi"] = (1, 200),
+        ["timer_asta_secondi_rilancio"] = (1, 200),
         ["giocatori_per_squadra"] = (2, 30),
     };
 
@@ -425,6 +451,54 @@ public class AdminController : ControllerBase
             set credito_iniziale = excluded.credito_iniziale, credito_residuo = excluded.credito_residuo
             """, new { id, credito });
         return Results.Ok(new { ok = true, credito });
+    }
+
+    private const string MessaggioIscrizioneAssociata = "Il giocatore non può essere eliminato dagli iscritti perché risulta associato a una squadra (o ci sono offerte su di lui).";
+
+    // null = l'iscrizione non esiste; true = il giocatore è associato a qualcosa (squadra, capitano, chiamate, offerte); false = si può eliminare
+    private static Task<bool?> IscrizioneAssociata(NpgsqlConnection c, string id) => c.ExecuteScalarAsync<bool?>("""
+        select exists (select 1 from fanta_torneo.utenti_iscritti where id_discord = @id and id_squadra is not null)
+            or exists (select 1 from fanta_torneo.asta_giocatori_acquistati where id_iscritto = @id)
+            or exists (select 1 from fanta_torneo.squadre where id_capitano = @id)
+            or exists (select 1 from fanta_torneo.asta_giocatori_chiamati where id_utente = @id or id_chiamato_da = @id)
+            or exists (select 1 from fanta_torneo.asta_offerte where id_utente = @id or id_chiamato_da = @id)
+        from (select 1) x
+        where exists (select 1 from fanta_torneo.utenti_iscritti where id_discord = @id)
+        """, new { id });
+
+    // Controllo da fare PRIMA di chiedere conferma: l'iscrizione si può eliminare?
+    [HttpGet("/api/admin/utenti-iscritti/{id}/eliminabile")]
+    public async Task<IResult> IscrizioneEliminabile(string id)
+    {
+        if (db is null) return Results.Problem("Database non configurato", statusCode: 503);
+        if (!EAutenticato(User)) return Results.Unauthorized();
+        if (!EAdmin(User)) return Results.Forbid();
+
+        await using var c = await db.OpenConnectionAsync();
+        var associato = await IscrizioneAssociata(c, id);
+        if (associato is null)
+            return Results.NotFound(new { errore = "Iscrizione non trovata." });
+        return Results.Ok(new { eliminabile = associato == false, motivo = associato == true ? MessaggioIscrizioneAssociata : null });
+    }
+
+    // Elimina l'iscrizione (la riga di utenti_iscritti; l'utente resta in utenti_discord). Non si può se il giocatore è già in una squadra
+    // (o ne è capitano) o se ci sono offerte/chiamate che lo riguardano.
+    [HttpDelete("/api/admin/utenti-iscritti/{id}")]
+    public async Task<IResult> EliminaIscrizione(string id)
+    {
+        if (db is null) return Results.Problem("Database non configurato", statusCode: 503);
+        if (!EAutenticato(User)) return Results.Unauthorized();
+        if (!EAdmin(User)) return Results.Forbid();
+
+        await using var c = await db.OpenConnectionAsync();
+        var associato = await IscrizioneAssociata(c, id);
+        if (associato is null)
+            return Results.NotFound(new { errore = "Iscrizione non trovata." });
+        if (associato == true)
+            return Results.Json(new { errore = MessaggioIscrizioneAssociata }, statusCode: 409);
+
+        await c.ExecuteAsync("delete from fanta_torneo.utenti_iscritti where id_discord = @id", new { id });
+        return Results.Ok(new { ok = true });
     }
 
     private static readonly string[] StatiValidazione = ["in_validazione", "validato"];
