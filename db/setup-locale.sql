@@ -181,6 +181,10 @@ INSERT INTO fanta_torneo.configurazioni (chiave, valore, descrizione)
 VALUES ('valuta', 'Berlu', 'Nome della moneta dell''asta: compare al posto della parola "crediti" in tutte le pagine dell''asta')
 ON CONFLICT (chiave) DO NOTHING;
 
+INSERT INTO fanta_torneo.configurazioni (chiave, valore, descrizione)
+VALUES ('timer_asta_secondi_rilancio', '60', 'Secondi del timer dopo ogni rilancio: la prima offerta di un giocatore usa timer_asta_secondi, dalla seconda in poi il timer riparte da questo valore (più basso, perché i capitani hanno meno tempo per pensarci)')
+ON CONFLICT (chiave) DO NOTHING;
+
 -- Asta (da riscrivere da capo): le vecchie tabelle asta_stato e asta_offerte sono state eliminate
 
 -- Portafoglio d'asta di un utente: credito virtuale iniziale e credito che gli resta

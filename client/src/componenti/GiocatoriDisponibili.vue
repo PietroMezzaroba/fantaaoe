@@ -5,6 +5,7 @@ import { api, apiPost } from '../api.js'
 import StatoDati from './StatoDati.vue'
 import FinestraModale from './FinestraModale.vue'
 import { ascoltaAsta } from '../astaLive.js'
+import { moneta, caricaValuta } from '../valuta.js'
 
 // chiamabile = true: ogni giocatore ha il tasto per fare la prima offerta (pagina "Inizia l'asta")
 defineProps({ chiamabile: { type: Boolean, default: false } })
@@ -27,17 +28,22 @@ async function carica() {
 }
 // i tasti "Offri" si attivano solo se è il turno dell'utente (fase chiamata giocatore e capitano di turno)
 const tuoTurno = ref(false)
+const massimoPrimaPuntata = ref(null) // quanto può spendere al massimo chi è di turno (credito meno la riserva per completare la squadra)
 async function caricaTurno() {
   try {
-    tuoTurno.value = (await api('asta/turno')).tuoTurno
+    const t = await api('asta/turno')
+    tuoTurno.value = t.tuoTurno
+    massimoPrimaPuntata.value = t.massimo ?? null
   } catch {
     tuoTurno.value = false
+    massimoPrimaPuntata.value = null
   }
 }
 // elenco e turno cambiano solo quando qualcuno chiama un giocatore: il server lo comunica (SignalR), niente polling
 const ricarica = () => Promise.all([carica(), caricaTurno()])
 let smettiDiAscoltare = () => {}
 onMounted(() => {
+  caricaValuta()
   ricarica()
   smettiDiAscoltare = ascoltaAsta({ suEvento: (e) => !['offerta', 'timer'].includes(e.tipo) && ricarica(), suRiconnesso: ricarica })
 })
@@ -47,7 +53,9 @@ onBeforeUnmount(() => smettiDiAscoltare())
 const vFocus = { mounted: (el) => el.focus() }
 const scelto = ref(null)
 const primaPuntata = ref('')
-const puntataValida = computed(() => Number.isInteger(primaPuntata.value) && primaPuntata.value >= 0)
+// la prima puntata va da 1 al massimo che si può spendere (0 o niente = squadra completa o senza Berlu: non si può puntare)
+const massimo = computed(() => massimoPrimaPuntata.value ?? 0)
+const puntataValida = computed(() => Number.isInteger(primaPuntata.value) && primaPuntata.value >= 1 && primaPuntata.value <= massimo.value)
 const invio = ref(false)
 const erroreChiamata = ref('')
 function apri(g) {
@@ -115,7 +123,8 @@ const visibili = computed(() => {
       <p>Sei sicuro di voler fare un'offerta per <strong>{{ scelto.nome }}</strong>?</p>
       <label class="offerta__campo">
         <span>Prima puntata:</span>
-        <input v-model.number="primaPuntata" v-focus type="number" min="0" step="1" class="campo" required />
+        <input v-model.number="primaPuntata" v-focus type="number" min="1" :max="massimo" step="1" class="campo" required />
+        <small class="muto">Puoi spendere al massimo {{ massimo }} {{ moneta.nome }}</small>
       </label>
       <p v-if="erroreChiamata" class="offerta__errore" role="alert">{{ erroreChiamata }}</p>
       <div class="offerta__azioni">

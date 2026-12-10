@@ -68,7 +68,15 @@ public class AstaController : ControllerBase
         var t = await TrovaTurno(c);
         var io = EAutenticato(User) ? DiscordId(User) : null;
         var tuoTurno = t.InChiamata && t.IdCapitano is not null && io is not null && t.IdCapitano == io;
-        return Results.Ok(new { faseChiamata = t.InChiamata, capitano = t.NomeCapitano, tuoTurno });
+        // massimo che il capitano di turno può offrire per la prima puntata (credito meno la riserva per completare la squadra); null = non è il suo turno o squadra completa
+        int? massimo = null;
+        if (tuoTurno)
+        {
+            var credito = await c.ExecuteScalarAsync<int?>("select credito_residuo from fanta_torneo.asta_portafoglio_utente where id_utente = @io", new { io });
+            if (credito is not null)
+                massimo = MassimoOffribile(credito.Value, await GiocatoriInSquadra(c, io!), await LeggiGiocatoriPerSquadra(c));
+        }
+        return Results.Ok(new { faseChiamata = t.InChiamata, capitano = t.NomeCapitano, tuoTurno, massimo });
     }
 
     public sealed record RichiestaChiamata(string? IdGiocatore, int? Puntata);
@@ -84,8 +92,8 @@ public class AstaController : ControllerBase
 
         if (string.IsNullOrWhiteSpace(req.IdGiocatore))
             return Results.BadRequest(new { errore = "Giocatore non indicato." });
-        if (req.Puntata is not int puntata || puntata < 0)
-            return Results.BadRequest(new { errore = "La puntata deve essere un numero intero maggiore o uguale a 0." });
+        if (req.Puntata is not int puntata || puntata < 1)
+            return Results.BadRequest(new { errore = "La puntata deve essere un numero intero maggiore o uguale a 1." });
 
         // chiamata, controlli, prima offerta e cambio di fase dentro la stessa transazione con blocco (niente doppi clic)
         await using var c = await db.OpenConnectionAsync();
@@ -162,11 +170,15 @@ public class AstaController : ControllerBase
     private static Task<long?> LeggiResiduoMs(NpgsqlConnection c) =>
         c.ExecuteScalarAsync<long?>("select valore::bigint from fanta_torneo.configurazioni where chiave = 'timer_residuo_ms'");
 
-    // Riporta il timer al valore iniziale (timer_asta_secondi, di base 120): da ogni chiamata e da ogni offerta. Restituisce la nuova scadenza.
-    private static async Task<DateTimeOffset> ImpostaScadenza(NpgsqlConnection c, NpgsqlTransaction tx)
+    // Riporta il timer al valore da configurazione. Restituisce la nuova scadenza.
+    //  - prima offerta di un giocatore (la chiamata): timer_asta_secondi (di base 120)
+    //  - rilanci successivi: timer_asta_secondi_rilancio (più basso: i capitani hanno meno tempo per pensarci); se manca, vale quello della chiamata
+    private static async Task<DateTimeOffset> ImpostaScadenza(NpgsqlConnection c, NpgsqlTransaction tx, bool rilancio = false)
     {
         await c.ExecuteAsync("delete from fanta_torneo.configurazioni where chiave = 'timer_residuo_ms'", transaction: tx);
-        var secondi = int.TryParse(await c.ExecuteScalarAsync<string?>("select valore from fanta_torneo.configurazioni where chiave = 'timer_asta_secondi'", transaction: tx), out var n) && n > 0 ? n : 120;
+        async Task<int?> Leggi(string chiave) =>
+            int.TryParse(await c.ExecuteScalarAsync<string?>("select valore from fanta_torneo.configurazioni where chiave = @chiave", new { chiave }, tx), out var v) && v > 0 ? v : null;
+        var secondi = (rilancio ? await Leggi("timer_asta_secondi_rilancio") : null) ?? await Leggi("timer_asta_secondi") ?? 120;
         var ms = await c.ExecuteScalarAsync<long>("""
             insert into fanta_torneo.configurazioni (chiave, valore, descrizione)
             values ('scadenza_asta', (now() + make_interval(secs => @secondi))::text, 'Quando scade il timer dell''offerta in corso (si imposta a ogni chiamata e offerta)')
@@ -534,7 +546,7 @@ public class AstaController : ControllerBase
             insert into fanta_torneo.asta_offerte (id_utente, id_chiamato_da, puntata, data_puntata)
             values (@giocatore, @io, @puntata, now())
             """, new { giocatore, io, puntata }, tx);
-        var scadenza = await ImpostaScadenza(c, tx);
+        var scadenza = await ImpostaScadenza(c, tx, rilancio: true);
         await tx.CommitAsync();
         timer.Pianifica(scadenza);
         await Notifica(c, "offerta");

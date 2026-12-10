@@ -363,6 +363,7 @@ public class AdminController : ControllerBase
     {
         ["credito_iniziale"] = (0, 1000),
         ["timer_asta_secondi"] = (1, 200),
+        ["timer_asta_secondi_rilancio"] = (1, 200),
         ["giocatori_per_squadra"] = (2, 30),
     };
 
