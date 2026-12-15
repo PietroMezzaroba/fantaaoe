@@ -18,7 +18,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return
   e.respondWith(
-    fetch(e.request)
+    // le pagine si ricontrollano sempre col server: così chi ha in cache quella vecchia la aggiorna da solo
+    (e.request.mode === 'navigate' ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request))
       .then((r) => {
         if (r.ok) {
           const copia = r.clone()

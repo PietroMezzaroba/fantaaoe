@@ -123,7 +123,18 @@ public class Program
         var tipiFile = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
         tipiFile.Mappings[".glb"] = "model/gltf-binary";
         tipiFile.Mappings[".gltf"] = "model/gltf+json";
-        app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = tipiFile });
+        // index.html va sempre richiesto al server: senza, il browser si tiene per ore la pagina vecchia dopo un rilascio.
+        // I file in /assets hanno l'impronta nel nome e possono restare in cache.
+        var opzioniFile = new StaticFileOptions
+        {
+            ContentTypeProvider = tipiFile,
+            OnPrepareResponse = c =>
+            {
+                if (c.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+                    c.Context.Response.Headers.CacheControl = "no-cache";
+            }
+        };
+        app.UseStaticFiles(opzioniFile);
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseOutputCache();
@@ -136,7 +147,7 @@ public class Program
             Results.Json(new { errore = $"Rotta API non trovata: {c.Request.Method} {c.Request.Path}" }, statusCode: 404));
 
         // tutte le altre rotte non /api vanno alla SPA
-        app.MapFallbackToFile("index.html");
+        app.MapFallbackToFile("index.html", opzioniFile);
 
         app.Run();
     }
