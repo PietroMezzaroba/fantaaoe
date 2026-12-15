@@ -9,6 +9,7 @@ import { api } from './api.js'
 import Landing from './pagine/Landing.vue'
 import Classifica from './pagine/Classifica.vue'
 import Iscritti from './pagine/Iscritti.vue'
+import Capitani from './pagine/Capitani.vue'
 import Giocatore from './pagine/Giocatore.vue'
 import Partite from './pagine/Partite.vue'
 import Partita from './pagine/Partita.vue'
@@ -37,6 +38,7 @@ const router = createRouter({
     { path: '/torneo', component: Torneo, meta: { titolo: 'Torneo 2026, FantaAge' } },
     { path: '/classifica', component: Classifica, meta: { titolo: 'Classifica, FantaAge' } },
     { path: '/iscritti', component: Iscritti, meta: { titolo: 'Iscritti, FantaAge' } },
+    { path: '/capitani', component: Capitani, meta: { titolo: 'Capitani e data dell\'asta, FantaAge' } },
     { path: '/giocatore/:id', component: Giocatore, props: true },
     { path: '/partite', component: Partite, meta: { titolo: 'Partite, FantaAge' } },
     { path: '/partita/:id', component: Partita, props: true },
