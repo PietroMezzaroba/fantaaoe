@@ -9,6 +9,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { sessione, linkAccesso, accedi } from '../sessione.js'
+import InvitoCapitano from '../componenti/io/InvitoCapitano.vue'
 import SezioneCapitano from '../componenti/io/SezioneCapitano.vue'
 import SezioneAdmin from '../componenti/io/SezioneAdmin.vue'
 import SezioneGiocatore from '../componenti/io/SezioneGiocatore.vue'
@@ -49,6 +50,7 @@ const chiSei = computed(() => {
         <RouterLink to="/profilo" class="btn btn--linea io-testa__impostazioni">Impostazioni</RouterLink>
       </header>
 
+      <InvitoCapitano />
       <SezioneCapitano v-if="eCapitano" />
       <section v-if="eStreamer" class="io-sezione" aria-labelledby="io-streamer">
         <div class="io-sezione__testa">

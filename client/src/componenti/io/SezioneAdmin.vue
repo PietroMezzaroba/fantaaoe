@@ -86,6 +86,7 @@ const quando = (d) => (d ? new Date(d).toLocaleDateString('it-IT', { day: 'numer
     <div class="io-sezione__testa">
       <h2 id="io-admin">Da fare come admin</h2>
       <div class="io-admin-azioni">
+        <RouterLink to="/capitani" class="btn">Capitani e data</RouterLink>
         <RouterLink to="/admin?tab=online" class="btn btn--linea">Chi è online</RouterLink>
         <RouterLink to="/admin?tab=associazioni" class="btn btn--linea">Discord ↔ Nick</RouterLink>
         <RouterLink to="/admin" class="btn btn--linea">Apri l'admin</RouterLink>
