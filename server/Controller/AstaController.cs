@@ -36,26 +36,44 @@ public class AstaController : ControllerBase
         return Results.Ok(new { attiva = stato == "asta attiva" });
     }
 
-    // Di chi è il turno per la prima chiamata: tra i capitani con un ordine assegnato (> 0) tocca a chi ha fatto meno prime
-    // chiamate (asta_giocatori_chiamati.id_chiamato_da); a parità, a chi ha l'ordine più basso (asta_ordine_capitani).
+    // Di chi è il turno per la prima chiamata: ordine A SERPENTE tra i capitani con un ordine assegnato (> 0).
+    // Giro = numero più basso di prime chiamate fatte (asta_giocatori_chiamati.id_chiamato_da) tra i capitani in gara;
+    // tocca a uno di quelli fermi a quel numero: nei giri pari (0, 2, …) a chi ha l'ordine più basso, nei dispari a chi
+    // ce l'ha più alto. Con 1..7: 1 2 3 4 5 6 7, 7 6 5 4 3 2 1, 1 2 3 … (l'ordine 1 va dato al capitano con l'ELO più basso).
+    // Chi ha già la squadra completa (giocatori_per_squadra, capitano compreso) salta il turno: non potrebbe chiamare nessuno.
     // I tasti "Offri" sono attivi solo se fase_flusso_asta = 'chiamata giocatore' e l'utente connesso è questo capitano.
     private sealed record Turno_(bool InChiamata, string? IdCapitano, string? NomeCapitano);
 
     private static async Task<Turno_> TrovaTurno(NpgsqlConnection c, NpgsqlTransaction? tx = null)
     {
         var fase = await c.ExecuteScalarAsync<string?>("select valore from fanta_torneo.configurazioni where chiave = 'fase_flusso_asta'", transaction: tx);
+        var perSquadra = await LeggiGiocatoriPerSquadra(c, tx);
         var capitano = await c.QueryFirstOrDefaultAsync<(string IdDiscord, string? Nome)?>("""
-            select o.id_utente as iddiscord, u.discord_nome as nome
-            from fanta_torneo.asta_ordine_capitani o
-            join fanta_torneo.utenti_discord u on u.discord_id = o.id_utente
-            where o.ordine > 0
-              and exists (select 1
-                          from fanta_torneo.utenti_ruoli ur
-                          join fanta_torneo.ruoli r on r.id_ruolo = ur.id_ruolo
-                          where ur.id_utente = o.id_utente and r.chiave_ruolo = 'capitano')
-            order by (select count(*) from fanta_torneo.asta_giocatori_chiamati ch where ch.id_chiamato_da = o.id_utente), o.ordine
+            with in_gara as (
+                select o.id_utente, u.discord_nome, o.ordine,
+                       (select count(*) from fanta_torneo.asta_giocatori_chiamati ch where ch.id_chiamato_da = o.id_utente) as chiamate
+                from fanta_torneo.asta_ordine_capitani o
+                join fanta_torneo.utenti_discord u on u.discord_id = o.id_utente
+                where o.ordine > 0
+                  and exists (select 1
+                              from fanta_torneo.utenti_ruoli ur
+                              join fanta_torneo.ruoli r on r.id_ruolo = ur.id_ruolo
+                              where ur.id_utente = o.id_utente and r.chiave_ruolo = 'capitano')
+                  -- squadra non ancora completa (stesso conto di GiocatoriInSquadra: acquisti + il capitano se non è tra gli acquisti)
+                  and (select count(*) from fanta_torneo.asta_giocatori_acquistati a
+                       join fanta_torneo.squadre s on s.id = a.id_squadra where s.id_capitano = o.id_utente)
+                    + case when exists (select 1 from fanta_torneo.asta_giocatori_acquistati a
+                                        join fanta_torneo.squadre s on s.id = a.id_squadra
+                                        where s.id_capitano = o.id_utente and a.id_iscritto = o.id_utente) then 0 else 1 end
+                    < @perSquadra
+            ),
+            giro as (select min(chiamate) as n from in_gara)
+            select g.id_utente as iddiscord, g.discord_nome as nome
+            from in_gara g, giro
+            where g.chiamate = giro.n
+            order by case when giro.n % 2 = 0 then g.ordine else -g.ordine end
             limit 1
-            """, transaction: tx);
+            """, new { perSquadra }, transaction: tx);
         return new Turno_(fase == "chiamata giocatore", capitano?.IdDiscord, capitano?.Nome);
     }
 
