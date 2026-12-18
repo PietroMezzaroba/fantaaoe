@@ -6,6 +6,8 @@ import NuvolaElmo from '../componenti/NuvolaElmo.vue'
 import UnitaAoe from '../componenti/UnitaAoe.vue'
 import PaladinoAoe from '../componenti/PaladinoAoe.vue'
 import NumeroVivo from '../componenti/NumeroVivo.vue'
+import AstaInDiretta from '../componenti/AstaInDiretta.vue'
+import { statoAsta, giornoAsta } from '../statoAsta.js'
 import { iscrizione, apriIscrizione } from '../iscrizione.js'
 import { statoIscrizioni, TESTO_ISCRIZIONI } from '../torneo.js'
 
@@ -14,6 +16,7 @@ const HANDBOOK = 'https://docs.google.com/document/d/1PfB-o_OjETlMBRBDrHFtngUyFN
 
 // Date della 6ª edizione in torneo.js, condivise con la pagina /iscritti.
 const quando = TESTO_ISCRIZIONI[statoIscrizioni()]
+const iscrizioniChiuse = statoIscrizioni() === 'chiuse'
 
 const fasce = [
   ['A', 'I tre seed più alti della rosa'],
@@ -72,6 +75,8 @@ const descrizioneBarre = computed(() => {
 </script>
 
 <template>
+  <AstaInDiretta v-if="statoAsta.attiva" />
+
   <section class="apertura" aria-labelledby="titolo-apertura">
     <div class="container apertura__griglia">
       <div class="apertura__testo">
@@ -79,10 +84,14 @@ const descrizioneBarre = computed(() => {
         <p class="lead">Il torneo a squadre di AoE Italia. I capitani comprano la rosa all'asta.</p>
         <a :href="HANDBOOK" class="btn btn--linea btn--grande" target="_blank" rel="noopener">Il regolamento</a>
         <p class="apertura__quando">{{ quando }}</p>
-        <p class="lead">
+        <p v-if="giornoAsta && !statoAsta.attiva && !statoAsta.finita" class="lead">
+          L'asta dei capitani è {{ giornoAsta }}. Si segue in diretta da qui, anche senza accedere.
+        </p>
+        <p v-if="!iscrizioniChiuse" class="lead">
           Vuoi iscriverti a questo fantastico torneo?
         </p>
         <p v-if="sessione.autenticato && iscrizione.giaIscritto" class="lead">Sei iscritto alla sesta edizione.</p>
+        <RouterLink v-else-if="iscrizioniChiuse" to="/iscritti" class="btn btn--grande">Guarda gli iscritti</RouterLink>
         <button
           v-else-if="sessione.autenticato || !sessione.caricata"
           type="button"
@@ -92,7 +101,7 @@ const descrizioneBarre = computed(() => {
           Iscriviti!
         </button>
         <a v-else class="btn btn--grande btn--a-capo" :href="linkAccesso('/?iscriviti=1')" @click="accedi">Accedi con Discord e iscriviti</a>
-        <p class="muto piccolo"><RouterLink to="/iscritti">Guarda chi si è già iscritto</RouterLink></p>
+        <p v-if="!iscrizioniChiuse || iscrizione.giaIscritto" class="muto piccolo"><RouterLink to="/iscritti">Guarda chi si è già iscritto</RouterLink></p>
       </div>
       <div class="apertura__scena">
         <NuvolaElmo :centro-x="0.5" :quota="0.95" :animata="animazioneElmo" />

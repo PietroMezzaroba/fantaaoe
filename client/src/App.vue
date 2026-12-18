@@ -10,12 +10,14 @@ import { audioAbilitato } from './suoni.js'
 import EffettiUi from './componenti/EffettiUi.vue'
 import AccessoSviluppo from './componenti/AccessoSviluppo.vue'
 import Atmosfera from './componenti/Atmosfera.vue'
+import { statoAsta, seguiStatoAsta } from './statoAsta.js'
 import AvvisoIscrizione from './componenti/AvvisoIscrizione.vue'
 
 const route = useRoute()
 const handbook = ref(null)
 let fermaPresenza = () => {}
 let fermaRuoli = () => {}
+let fermaStatoAsta = () => {}
 let ultimoControlloVisibile = 0
 
 function alRitornoSuScheda() {
@@ -38,6 +40,7 @@ watch(
 onMounted(async () => {
   fermaPresenza = presenzaSito(route.path)
   fermaRuoli = ascoltaRuoli(() => caricaSessione())
+  fermaStatoAsta = seguiStatoAsta()
   document.addEventListener('visibilitychange', alRitornoSuScheda)
   caricaSessione()
   try {
@@ -47,6 +50,7 @@ onMounted(async () => {
   }
 })
 onBeforeUnmount(() => {
+  fermaStatoAsta()
   fermaRuoli()
   fermaPresenza()
   document.removeEventListener('visibilitychange', alRitornoSuScheda)
@@ -66,7 +70,7 @@ onBeforeUnmount(() => {
         </span>
       </RouterLink>
       <nav class="menu" aria-label="Sezioni">
-        <RouterLink to="/asta">Asta</RouterLink>
+        <RouterLink to="/asta">Asta<span v-if="statoAsta.attiva" class="menu__diretta">in corso</span></RouterLink>
         <RouterLink to="/classifica">Classifica</RouterLink>
         <RouterLink to="/iscritti">Iscritti</RouterLink>
         <RouterLink to="/partite">Partite</RouterLink>

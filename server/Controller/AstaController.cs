@@ -32,8 +32,16 @@ public class AstaController : ControllerBase
         if (db is null) return Results.Problem("Database non configurato", statusCode: 503);
 
         await using var c = await db.OpenConnectionAsync();
-        var stato = await c.ExecuteScalarAsync<string?>("select valore from fanta_torneo.configurazioni where chiave = 'stato_globale_asta'");
-        return Results.Ok(new { attiva = stato == "asta attiva" });
+        var valori = (await c.QueryAsync<(string Chiave, string? Valore)>(
+            "select chiave, valore from fanta_torneo.configurazioni where chiave in ('stato_globale_asta', 'data_asta')")).ToDictionary(x => x.Chiave, x => x.Valore);
+        var stato = valori.GetValueOrDefault("stato_globale_asta");
+        var data = valori.GetValueOrDefault("data_asta");
+        return Results.Ok(new
+        {
+            attiva = stato == "asta attiva",
+            finita = stato is "asta terminata" or "torneo avviato - fase 1", // le rose restano visibili anche dopo
+            data = string.IsNullOrWhiteSpace(data) ? null : data, // giorno fissato (AAAA-MM-GG), null = non ancora deciso
+        });
     }
 
     // Di chi è il turno per la prima chiamata: ordine A SERPENTE tra i capitani con un ordine assegnato (> 0).
@@ -50,10 +58,11 @@ public class AstaController : ControllerBase
         var perSquadra = await LeggiGiocatoriPerSquadra(c, tx);
         var capitano = await c.QueryFirstOrDefaultAsync<(string IdDiscord, string? Nome)?>("""
             with in_gara as (
-                select o.id_utente, u.discord_nome, o.ordine,
+                select o.id_utente, coalesce(ci.nickname, u.discord_nome) as nome, o.ordine,
                        (select count(*) from fanta_torneo.asta_giocatori_chiamati ch where ch.id_chiamato_da = o.id_utente) as chiamate
                 from fanta_torneo.asta_ordine_capitani o
                 join fanta_torneo.utenti_discord u on u.discord_id = o.id_utente
+                left join fanta_torneo.utenti_iscritti ci on ci.id_discord = o.id_utente
                 where o.ordine > 0
                   and exists (select 1
                               from fanta_torneo.utenti_ruoli ur
@@ -68,7 +77,7 @@ public class AstaController : ControllerBase
                     < @perSquadra
             ),
             giro as (select min(chiamate) as n from in_gara)
-            select g.id_utente as iddiscord, g.discord_nome as nome
+            select g.id_utente as iddiscord, g.nome
             from in_gara g, giro
             where g.chiamate = giro.n
             order by case when giro.n % 2 = 0 then g.ordine else -g.ordine end
@@ -211,27 +220,30 @@ public class AstaController : ControllerBase
     private static async Task<List<RigaLog>> LeggiLog(NpgsqlConnection c) =>
         (await c.QueryAsync<RigaLog>("""
             select tipo, capitano, giocatore, valore, quando from (
-                select 'chiamata' as tipo, cu.discord_nome as capitano, coalesce(i.nickname, gu.discord_nome) as giocatore,
+                select 'chiamata' as tipo, coalesce(ci.nickname, cu.discord_nome) as capitano, coalesce(i.nickname, gu.discord_nome) as giocatore,
                        h.costo_iniziale as valore, h.data_inserimento as quando, 2 as ordine
                 from fanta_torneo.asta_giocatori_chiamati h
                 join fanta_torneo.utenti_discord cu on cu.discord_id = h.id_chiamato_da
                 join fanta_torneo.utenti_discord gu on gu.discord_id = h.id_utente
                 left join fanta_torneo.utenti_iscritti i on i.id_discord = h.id_utente
+                left join fanta_torneo.utenti_iscritti ci on ci.id_discord = h.id_chiamato_da
                 union all
-                select 'offerta', cu.discord_nome, coalesce(i.nickname, gu.discord_nome), o.puntata, o.data_puntata, 1
+                select 'offerta', coalesce(ci.nickname, cu.discord_nome), coalesce(i.nickname, gu.discord_nome), o.puntata, o.data_puntata, 1
                 from fanta_torneo.asta_offerte o
                 join fanta_torneo.utenti_discord cu on cu.discord_id = o.id_chiamato_da
                 join fanta_torneo.utenti_discord gu on gu.discord_id = o.id_utente
                 left join fanta_torneo.utenti_iscritti i on i.id_discord = o.id_utente
+                left join fanta_torneo.utenti_iscritti ci on ci.id_discord = o.id_chiamato_da
                 where o.id_incrementale <> (select min(x.id_incrementale) from fanta_torneo.asta_offerte x where x.id_utente = o.id_utente)
                 union all
-                select 'acquisto', cu.discord_nome, coalesce(i.nickname, gu.discord_nome), a.costo_acquisto, a.data_acquisto, 0
+                select 'acquisto', coalesce(ci.nickname, cu.discord_nome), coalesce(i.nickname, gu.discord_nome), a.costo_acquisto, a.data_acquisto, 0
                 from fanta_torneo.asta_giocatori_acquistati a
                 join fanta_torneo.asta_giocatori_chiamati h on h.id_utente = a.id_iscritto and h.stato = 'acquistato'
                 join fanta_torneo.squadre s on s.id = a.id_squadra
                 join fanta_torneo.utenti_discord cu on cu.discord_id = s.id_capitano
                 join fanta_torneo.utenti_discord gu on gu.discord_id = a.id_iscritto
                 left join fanta_torneo.utenti_iscritti i on i.id_discord = a.id_iscritto
+                left join fanta_torneo.utenti_iscritti ci on ci.id_discord = s.id_capitano
             ) fatti
             -- si vedono solo i fatti successivi all'ultimo "Avvia nuova offerta" dello streamer (configurazioni.inizio_log_asta)
             where quando > coalesce((select valore::timestamptz from fanta_torneo.configurazioni where chiave = 'inizio_log_asta'), '-infinity')
@@ -642,9 +654,10 @@ public class AstaController : ControllerBase
         if (stato is "iscrizione" or "fine iscrizione") return Results.Ok(Array.Empty<object>());
 
         var squadre = (await c.QueryAsync<RigaSquadra>("""
-            select s.id, s.nome, u.discord_nome as capitano, p.credito_residuo as credito, s.id_capitano as idcapitano, coalesce(o.ordine, 0) as ordine
+            select s.id, s.nome, coalesce(ci.nickname, u.discord_nome) as capitano, p.credito_residuo as credito, s.id_capitano as idcapitano, coalesce(o.ordine, 0) as ordine
             from fanta_torneo.squadre s
             left join fanta_torneo.utenti_discord u on u.discord_id = s.id_capitano
+            left join fanta_torneo.utenti_iscritti ci on ci.id_discord = s.id_capitano
             left join fanta_torneo.asta_portafoglio_utente p on p.id_utente = s.id_capitano
             left join fanta_torneo.asta_ordine_capitani o on o.id_utente = s.id_capitano
             order by s.id

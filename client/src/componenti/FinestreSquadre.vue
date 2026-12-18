@@ -5,12 +5,13 @@ import { api, apiPost } from '../api.js'
 import StatoDati from './StatoDati.vue'
 import FinestraModale from './FinestraModale.vue'
 import NumeroVivo from './NumeroVivo.vue'
-import { ascoltaAsta } from '../astaLive.js'
+import { ascoltaAsta, sparpaglia } from '../astaLive.js'
 import { moneta, caricaValuta } from '../valuta.js'
 
 // quattro = true: sempre 4 finestre per riga; se il contenitore è stretto, tutto (testi compresi) si rimpicciolisce
 // streamer = true: tasto destro su un giocatore acquistato per eliminare l'acquisto (solo a offerta terminata)
-const props = defineProps({ quattro: { type: Boolean, default: false }, streamer: Boolean })
+// spettatore = true: pagina pubblica, le riletture sono sparpagliate per non arrivare tutte insieme al server
+const props = defineProps({ quattro: { type: Boolean, default: false }, streamer: Boolean, spettatore: Boolean })
 const LARGHEZZA_BASE = 1000 // larghezza a cui 4 finestre stanno a grandezza normale
 const contenitore = ref(null)
 const scala = ref(1)
@@ -122,7 +123,7 @@ onMounted(() => {
   carica()
   smettiDiAscoltare = ascoltaAsta({ suEvento: (e) => {
       if (e.puntate) fase.value = e.puntate.fase
-      if (['acquisto', 'eliminato'].includes(e.tipo)) carica(true)
+      if (['acquisto', 'eliminato', 'stato'].includes(e.tipo)) sparpaglia(() => carica(true), props.spettatore)
     },
     suRiconnesso: () => { carica(true); leggiFase() },
   })
