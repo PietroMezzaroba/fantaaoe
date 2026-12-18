@@ -5,6 +5,7 @@ import './stile.css'
 import './movimento.css'
 import { applicaTemaIniziale } from './tema.js'
 import { api } from './api.js'
+import { sessione, caricaSessione } from './sessione.js'
 
 import Landing from './pagine/Landing.vue'
 import Classifica from './pagine/Classifica.vue'
@@ -48,11 +49,14 @@ const router = createRouter({
   scrollBehavior: (to, from, salvata) => salvata || (to.path === from.path ? false : { top: 0 }),
 })
 
-// "Inizia l'asta" si può raggiungere solo ad asta attiva (stato_globale_asta = 'asta attiva'); altrimenti si torna alla home
+// "Inizia l'asta" si può raggiungere solo ad asta attiva (stato_globale_asta = 'asta attiva') e solo da capitani:
+// gli altri vanno a guardarla in /asta, dove non ci sono i tasti per offrire
 router.beforeEach(async (to) => {
   if (to.path !== '/asta/inizia') return true
   try {
-    return (await api('asta/stato')).attiva ? true : '/'
+    if (!(await api('asta/stato')).attiva) return '/'
+    if (!sessione.caricata) await caricaSessione()
+    return sessione.ruoli.includes('capitano') ? true : '/asta'
   } catch {
     return '/'
   }

@@ -4,19 +4,20 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { api, apiPost } from '../api.js'
 import StatoDati from './StatoDati.vue'
 import FinestraModale from './FinestraModale.vue'
-import { ascoltaAsta } from '../astaLive.js'
+import { ascoltaAsta, sparpaglia } from '../astaLive.js'
 import { moneta, caricaValuta } from '../valuta.js'
 
 // chiamabile = true: ogni giocatore ha il tasto per fare la prima offerta (pagina "Inizia l'asta")
-defineProps({ chiamabile: { type: Boolean, default: false } })
+// spettatore = true: pagina pubblica, riletture sparpagliate
+const props = defineProps({ chiamabile: { type: Boolean, default: false }, spettatore: Boolean })
 
 const giocatori = ref([])
 const caricamento = ref(true)
 const errore = ref('')
 const ricerca = ref('')
 
-async function carica() {
-  caricamento.value = true
+async function carica(silenzioso = false) {
+  if (!silenzioso) caricamento.value = true
   errore.value = ''
   try {
     giocatori.value = await api('asta/giocatori-disponibili')
@@ -40,12 +41,13 @@ async function caricaTurno() {
   }
 }
 // elenco e turno cambiano solo quando qualcuno chiama un giocatore: il server lo comunica (SignalR), niente polling
-const ricarica = () => Promise.all([carica(), caricaTurno()])
+// il turno serve solo a chi può chiamare; dopo il primo caricamento l'elenco resta a schermo mentre si rilegge
+const ricarica = (silenzioso = true) => Promise.all([carica(silenzioso), props.chiamabile && caricaTurno()])
 let smettiDiAscoltare = () => {}
 onMounted(() => {
   caricaValuta()
-  ricarica()
-  smettiDiAscoltare = ascoltaAsta({ suEvento: (e) => !['offerta', 'timer'].includes(e.tipo) && ricarica(), suRiconnesso: ricarica })
+  ricarica(false)
+  smettiDiAscoltare = ascoltaAsta({ suEvento: (e) => !['offerta', 'timer'].includes(e.tipo) && sparpaglia(ricarica, props.spettatore), suRiconnesso: () => ricarica() })
 })
 onBeforeUnmount(() => smettiDiAscoltare())
 
@@ -71,7 +73,7 @@ async function conferma() {
   try {
     await apiPost('asta/chiamata', { idGiocatore: scelto.value.idDiscord, puntata: primaPuntata.value })
     chiudi()
-    await Promise.all([carica(), caricaTurno()]) // il giocatore chiamato esce dall'elenco e il turno passa al capitano successivo
+    await Promise.all([carica(true), caricaTurno()]) // il giocatore chiamato esce dall'elenco e il turno passa al capitano successivo
   } catch (e) {
     erroreChiamata.value = e.message
   } finally {
@@ -104,7 +106,7 @@ const visibili = computed(() => {
       :vuoto="!giocatori.length"
       :righe="6"
       testo-vuoto="Non ci sono giocatori disponibili."
-      @riprova="carica"
+      @riprova="carica()"
     >
       <!-- chi viene chiamato esce dalla lista e gli altri salgono scorrendo; mentre si cerca la lista cambia di colpo -->
       <TransitionGroup v-if="visibili.length" tag="ul" :name="ricerca ? 'disponibile-ferma' : 'disponibile'" class="disponibili__elenco">

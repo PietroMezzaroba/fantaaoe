@@ -6,12 +6,13 @@ import StatoDati from './StatoDati.vue'
 import FinestraModale from './FinestraModale.vue'
 import NumeroVivo from './NumeroVivo.vue'
 import { sessione } from '../sessione.js'
-import { ascoltaAsta, presenzaPagina } from '../astaLive.js'
+import { ascoltaAsta, presenzaPagina, sparpaglia } from '../astaLive.js'
 import { moneta, caricaValuta } from '../valuta.js'
 
 // offerte = false: senza l'area "Fai un'offerta" (la pagina di gestione non può fare offerte)
 // streamer = true: area con "Termina offerta" e "Avvia nuova offerta" (pagina di gestione)
-defineProps({ offerte: { type: Boolean, default: true }, streamer: Boolean })
+// spettatore = true: chi guarda soltanto (pagina /asta): non risulta "connesso" tra i capitani
+const props = defineProps({ offerte: { type: Boolean, default: true }, streamer: Boolean, spettatore: Boolean })
 
 const SPAZI = 7
 
@@ -87,9 +88,10 @@ onMounted(() => {
   refresh()
   smettiDiAscoltare = ascoltaAsta({ suEvento: (e) => {
     applica(e.puntate)
-    if (e.tipo === 'acquisto') carica(true) // chi ha comprato ha meno crediti
+    // chi ha comprato ha meno crediti, chi si è visto eliminare un acquisto li riprende
+    if (['acquisto', 'eliminato', 'stato'].includes(e.tipo)) sparpaglia(() => carica(true), props.spettatore)
   }, suRiconnesso: refresh, suPresenze: (ids) => { connessi.value = new Set(ids) } })
-  esciDallaPagina = presenzaPagina() // da qui in poi il capitano risulta connesso (cerchio verde)
+  if (!props.spettatore) esciDallaPagina = presenzaPagina() // da qui in poi il capitano risulta connesso (cerchio verde)
 })
 onBeforeUnmount(() => {
   esciDallaPagina() // il capitano non è più sulla pagina: torna rosso per gli altri

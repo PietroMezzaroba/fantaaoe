@@ -190,6 +190,13 @@ export function ascoltaAsta(ascoltatore) {
   }
 }
 
+// Dopo ogni acquisto chi guarda rilegge le rose: con tanti spettatori le richieste si spargono in poco più di un secondo.
+// Capitani e streamer (spettatore = false) rileggono subito.
+export function sparpaglia(fn, spettatore) {
+  if (!spettatore) return fn()
+  setTimeout(fn, Math.random() * 1200)
+}
+
 // Nuove iscrizioni in diretta (tutti i visitatori: il canale è già aperto per la presenza sul sito)
 export function ascoltaIscrizioni(fn) {
   ascoltatoriIscrizioni.add(fn)

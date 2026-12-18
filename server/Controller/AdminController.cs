@@ -397,7 +397,11 @@ public class AdminController : ControllerBase
         await using var c = await db.OpenConnectionAsync();
         var righe = await c.ExecuteAsync(
             "update fanta_torneo.configurazioni set valore = @valore where chiave = @chiave", new { valore = req.Valore, chiave });
-        return righe == 0 ? Results.NotFound(new { errore = "Configurazione non trovata." }) : Results.Ok(new { ok = true });
+        if (righe == 0) return Results.NotFound(new { errore = "Configurazione non trovata." });
+        // l'asta parte, finisce o cambia fase: chi è già sul sito (home compresa) lo vede subito, senza ricaricare
+        if (chiave is "stato_globale_asta" or "fase_flusso_asta" or "data_asta")
+            await AstaController.Notifica(hub, c, "stato");
+        return Results.Ok(new { ok = true });
     }
 
     [HttpGet("/api/admin/portafoglio-capitani")]

@@ -5,18 +5,22 @@ import { api, apiPost } from '../api.js'
 import StatoDati from './StatoDati.vue'
 import FinestraModale from './FinestraModale.vue'
 import NumeroVivo from './NumeroVivo.vue'
-import { ascoltaAsta } from '../astaLive.js'
+import { ascoltaAsta, sparpaglia } from '../astaLive.js'
 import { moneta, caricaValuta } from '../valuta.js'
 
 // quattro = true: sempre 4 finestre per riga; se il contenitore è stretto, tutto (testi compresi) si rimpicciolisce
 // streamer = true: tasto destro su un giocatore acquistato per eliminare l'acquisto (solo a offerta terminata)
-const props = defineProps({ quattro: { type: Boolean, default: false }, streamer: Boolean })
+// spettatore = true: pagina pubblica, le riletture sono sparpagliate per non arrivare tutte insieme al server
+const props = defineProps({ quattro: { type: Boolean, default: false }, streamer: Boolean, spettatore: Boolean })
 const LARGHEZZA_BASE = 1000 // larghezza a cui 4 finestre stanno a grandezza normale
 const contenitore = ref(null)
 const scala = ref(1)
 let osservatore
 function misura() {
-  if (props.quattro && contenitore.value) scala.value = Math.min(1, contenitore.value.clientWidth / LARGHEZZA_BASE)
+  if (!props.quattro || !contenitore.value) return
+  const larghezza = contenitore.value.clientWidth
+  // sul telefono quattro per riga non si leggerebbero: una sotto l'altra a grandezza piena (vedi @container in fondo)
+  scala.value = larghezza <= 560 ? 1 : Math.min(1, larghezza / LARGHEZZA_BASE)
 }
 watch(contenitore, (el) => {
   osservatore?.disconnect()
@@ -122,7 +126,7 @@ onMounted(() => {
   carica()
   smettiDiAscoltare = ascoltaAsta({ suEvento: (e) => {
       if (e.puntate) fase.value = e.puntate.fase
-      if (['acquisto', 'eliminato'].includes(e.tipo)) carica(true)
+      if (['acquisto', 'eliminato', 'stato'].includes(e.tipo)) sparpaglia(() => carica(true), props.spettatore)
     },
     suRiconnesso: () => { carica(true); leggiFase() },
   })
@@ -290,7 +294,7 @@ function righe(squadra) {
 /* il numero di colonne dipende dalla larghezza del contenitore (non dello schermo): 4 finestre per riga se c'è posto */
 .squadre-contenitore { container-type: inline-size; }
 @container (max-width: 1000px) { .quattro .squadre { grid-template-columns: repeat(4, minmax(0, 1fr)); } .squadre-contenitore:not(.quattro) .squadre { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container (max-width: 560px) { .squadre-contenitore:not(.quattro) .squadre { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 560px) { .squadre-contenitore:not(.quattro) .squadre, .quattro .squadre { grid-template-columns: minmax(0, 1fr); } }
 
 /* giocatore eliminabile (tasto destro): mano al passaggio del mouse e riga verde (il cursore "context-menu" su Windows resta una freccia) */
 .squadra__elenco li.eliminabile { cursor: pointer; }
