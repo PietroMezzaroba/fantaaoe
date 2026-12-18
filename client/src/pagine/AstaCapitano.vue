@@ -55,4 +55,22 @@ watch(nascosti, (v) => localStorage.setItem('fantaage_asta_giocatori_nascosti', 
   writing-mode: vertical-rl; transform: rotate(180deg); padding: var(--space-md) var(--space-xs);
   font-size: var(--text-md, 1rem); font-weight: 600; letter-spacing: 0.04em; white-space: nowrap;
 }
+/* schermi stretti (portatili piccoli, tablet, telefoni): prima le puntate con i tasti per offrire e i giocatori, sotto le squadre; scorre la pagina */
+@media (max-width: 1300px) {
+  .asta-capitano, .asta-capitano--senza-lista { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 0; }
+  .asta-capitano__meta { overflow: visible; }
+  .asta-capitano__meta:last-child { order: -1; }
+  .asta-capitano__puntate { height: auto; }
+  .asta-capitano__disponibili { position: relative; flex: 0 0 19rem; height: auto; min-height: 30rem; }
+  .asta-capitano__elenco { position: relative; }
+  .asta-capitano__elenco > :deep(.disponibili) { position: absolute; inset: 0; }
+}
+@media (max-width: 820px) {
+  .asta-capitano { padding: var(--space-sm); }
+  .asta-capitano__meta:last-child { flex-direction: column-reverse; }
+  .asta-capitano__puntate { flex: 0 0 auto; }
+  .asta-capitano__disponibili { flex: 0 0 auto; min-height: 0; height: 24rem; }
+  .asta-capitano--senza-lista .asta-capitano__disponibili { flex: 0 0 auto; height: auto; }
+  .asta-capitano--senza-lista .asta-capitano__lista { writing-mode: horizontal-tb; transform: none; padding: var(--space-xs) var(--space-md); }
+}
 </style>

@@ -17,7 +17,10 @@ const contenitore = ref(null)
 const scala = ref(1)
 let osservatore
 function misura() {
-  if (props.quattro && contenitore.value) scala.value = Math.min(1, contenitore.value.clientWidth / LARGHEZZA_BASE)
+  if (!props.quattro || !contenitore.value) return
+  const larghezza = contenitore.value.clientWidth
+  // sul telefono quattro per riga non si leggerebbero: una sotto l'altra a grandezza piena (vedi @container in fondo)
+  scala.value = larghezza <= 560 ? 1 : Math.min(1, larghezza / LARGHEZZA_BASE)
 }
 watch(contenitore, (el) => {
   osservatore?.disconnect()
@@ -291,7 +294,7 @@ function righe(squadra) {
 /* il numero di colonne dipende dalla larghezza del contenitore (non dello schermo): 4 finestre per riga se c'è posto */
 .squadre-contenitore { container-type: inline-size; }
 @container (max-width: 1000px) { .quattro .squadre { grid-template-columns: repeat(4, minmax(0, 1fr)); } .squadre-contenitore:not(.quattro) .squadre { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container (max-width: 560px) { .squadre-contenitore:not(.quattro) .squadre { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 560px) { .squadre-contenitore:not(.quattro) .squadre, .quattro .squadre { grid-template-columns: minmax(0, 1fr); } }
 
 /* giocatore eliminabile (tasto destro): mano al passaggio del mouse e riga verde (il cursore "context-menu" su Windows resta una freccia) */
 .squadra__elenco li.eliminabile { cursor: pointer; }
