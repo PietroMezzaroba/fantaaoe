@@ -32,7 +32,7 @@ public class IscrittiPubblicoController : ControllerBase
 
         var righe = await c.QueryAsync("""
             select coalesce(i.nickname, u.discord_nome, 'senza nome') as nick,
-                   coalesce(g.elo_1v1_massimo_storico, g.elo_1v1) as "elo1v1",
+                   coalesce(nullif(i.elo_calcolato, 0), g.elo_1v1_massimo_storico, g.elo_1v1) as "elo1v1",
                    g.player_id as "playerId",
                    i.fascia,
                    i.seeding,

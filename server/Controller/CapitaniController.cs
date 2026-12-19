@@ -96,7 +96,7 @@ public class CapitaniController : ControllerBase
         // ci sono i candidati e, sempre, chi ha già il ruolo capitano (anche se il ruolo gliel'ha dato l'admin o Discord)
         var candidati = (await c.QueryAsync<CandidatoCapitano>("""
             select u.discord_id as id_discord, coalesce(i.nickname, u.discord_nome) as nome, i.fascia,
-                   coalesce(g.elo_1v1_massimo_storico, g.elo_1v1) as elo, (i.id_discord is not null) as iscritto,
+                   coalesce(nullif(i.elo_calcolato, 0), g.elo_1v1_massimo_storico, g.elo_1v1) as elo, (i.id_discord is not null) as iscritto,
                    coalesce(k.risposta, 'si') as risposta, coalesce(k.note, '') as note,
                    (cap.id_utente is not null) as capitano, s.nome as squadra
             from fanta_torneo.utenti_discord u
