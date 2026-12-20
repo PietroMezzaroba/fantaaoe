@@ -5,7 +5,7 @@ import './stile.css'
 import './movimento.css'
 import { applicaTemaIniziale } from './tema.js'
 import { api } from './api.js'
-import { sessione, caricaSessione } from './sessione.js'
+import { sessione, caricaSessione, puoEntrare } from './sessione.js'
 
 import Landing from './pagine/Landing.vue'
 import Classifica from './pagine/Classifica.vue'
@@ -22,6 +22,7 @@ import Admin from './pagine/Admin.vue'
 import Asta from './pagine/Asta.vue'
 import AstaCapitano from './pagine/AstaCapitano.vue'
 import AstaGestione from './pagine/AstaGestione.vue'
+import AstaPiano from './pagine/AstaPiano.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -35,6 +36,7 @@ const router = createRouter({
     { path: '/admin', component: Admin, meta: { titolo: 'Admin, FantaAge', pieno: true } },
     { path: '/asta', component: Asta, meta: { titolo: 'Asta, FantaAge' } },
     { path: '/asta/inizia', component: AstaCapitano, meta: { titolo: "Inizia l'asta, FantaAge", pieno: true } },
+    { path: '/asta/piano', component: AstaPiano, meta: { titolo: 'Il tuo piano, FantaAge' } },
     { path: '/asta/gestisci', component: AstaGestione, meta: { titolo: "Gestisci l'asta, FantaAge", pieno: true } },
     { path: '/torneo', component: Torneo, meta: { titolo: 'Torneo 2026, FantaAge' } },
     { path: '/classifica', component: Classifica, meta: { titolo: 'Classifica, FantaAge' } },
@@ -60,6 +62,13 @@ router.beforeEach(async (to) => {
   } catch {
     return '/'
   }
+})
+
+// "Il tuo piano" serve ai capitani, anche prima che l'asta cominci (gli admin lo possono aprire per controllarlo)
+router.beforeEach(async (to) => {
+  if (to.path !== '/asta/piano') return true
+  if (!sessione.caricata) await caricaSessione()
+  return puoEntrare('capitano') ? true : '/asta'
 })
 
 router.afterEach((to) => {

@@ -3,6 +3,7 @@
 import FinestreSquadre from '../componenti/FinestreSquadre.vue'
 import GiocatoriDisponibili from '../componenti/GiocatoriDisponibili.vue'
 import PuntateCapitani from '../componenti/PuntateCapitani.vue'
+import PromemoriaCapitano from '../componenti/PromemoriaCapitano.vue'
 import { ref, watch } from 'vue'
 
 // la lista dei giocatori si può chiudere per dare più spazio alle squadre; la scelta resta nel browser
@@ -26,7 +27,8 @@ watch(nascosti, (v) => localStorage.setItem('fantaage_asta_giocatori_nascosti', 
         </div>
       </div>
       <div class="asta-capitano__puntate">
-        <PuntateCapitani />
+        <PromemoriaCapitano />
+        <div class="asta-capitano__offerte"><PuntateCapitani /></div>
       </div>
     </section>
   </div>
@@ -40,7 +42,8 @@ watch(nascosti, (v) => localStorage.setItem('fantaage_asta_giocatori_nascosti', 
 }
 .asta-capitano__meta { min-height: 0; overflow: auto; }
 .asta-capitano__meta:last-child { display: flex; gap: var(--space-md); }
-.asta-capitano__puntate { flex: 1 1 0; min-width: 0; height: 100%; min-height: 0; }
+.asta-capitano__puntate { flex: 1 1 0; min-width: 0; height: 100%; min-height: 0; display: flex; flex-direction: column; gap: var(--space-xs); }
+.asta-capitano__offerte { flex: 1 1 auto; min-height: 0; }
 /* lo spazio dei giocatori occupa il 30% della larghezza della colonna destra (il suo contenitore), a partire dal bordo sinistro */
 .asta-capitano__disponibili { flex: 0 0 30%; height: 100%; min-height: 0; display: flex; flex-direction: column; gap: var(--space-xs); }
 /* il tasto occupa tutta la larghezza della colonna dei giocatori */
