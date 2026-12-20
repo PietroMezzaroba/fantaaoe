@@ -3,7 +3,7 @@
 // il timer, i giocatori ancora liberi e le rose che si riempiono, ma non può fare offerte. Finita l'asta restano le rose.
 // Capitani e streamer hanno in più il pulsante per la loro pagina operativa.
 import { computed } from 'vue'
-import { sessione } from '../sessione.js'
+import { sessione, puoEntrare } from '../sessione.js'
 import { statoAsta, giornoAsta } from '../statoAsta.js'
 import FinestreSquadre from '../componenti/FinestreSquadre.vue'
 import GiocatoriDisponibili from '../componenti/GiocatoriDisponibili.vue'
@@ -11,6 +11,7 @@ import PuntateCapitani from '../componenti/PuntateCapitani.vue'
 
 // capitani -> "Entra e fai offerte" (solo ad asta attiva), streamer -> "Gestisci l'asta" (solo il ruolo esatto, admin escluso)
 const eCapitano = computed(() => statoAsta.attiva && sessione.autenticato && sessione.ruoli.includes('capitano'))
+const haPiano = computed(() => !statoAsta.finita && sessione.autenticato && puoEntrare('capitano'))
 const eStreamer = computed(() => sessione.autenticato && sessione.ruoli.includes('streamer'))
 </script>
 
@@ -30,8 +31,9 @@ const eStreamer = computed(() => sessione.autenticato && sessione.ruoli.includes
     </p>
   </div>
 
-  <div v-if="eCapitano || eStreamer" class="azioni-asta">
+  <div v-if="eCapitano || eStreamer || haPiano" class="azioni-asta">
     <RouterLink v-if="eCapitano" to="/asta/inizia" class="btn azioni-asta__btn">Entra e fai offerte</RouterLink>
+    <RouterLink v-if="haPiano" to="/asta/piano" class="btn azioni-asta__btn" :class="{ 'btn--linea': eCapitano }">Il tuo piano</RouterLink>
     <RouterLink v-if="eStreamer" to="/asta/gestisci" class="btn azioni-asta__btn">Gestisci l'asta</RouterLink>
   </div>
 

@@ -4,6 +4,7 @@ const NOMI_PAGINE = {
   '/': 'Home',
   '/asta': 'Asta',
   '/asta/inizia': 'Asta (capitano)',
+  '/asta/piano': 'Piano del capitano',
   '/asta/gestisci': 'Gestione asta',
   '/io': 'La tua pagina',
   '/profilo': 'Impostazioni profilo',

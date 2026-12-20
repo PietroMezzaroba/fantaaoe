@@ -6,12 +6,15 @@ import StatoDati from './StatoDati.vue'
 import FinestraModale from './FinestraModale.vue'
 import { ascoltaAsta, sparpaglia } from '../astaLive.js'
 import { moneta, caricaValuta } from '../valuta.js'
+import { piano, rigaDi, testoStima } from '../pianoAsta.js'
 
 // chiamabile = true: ogni giocatore ha il tasto per fare la prima offerta (pagina "Inizia l'asta")
 // spettatore = true: pagina pubblica, riletture sparpagliate
 const props = defineProps({ chiamabile: { type: Boolean, default: false }, spettatore: Boolean })
 
 const giocatori = ref([])
+// chi può chiamare vede evidenziati i giocatori del suo piano, con il tetto accanto al nome
+const tettoDi = (g) => (props.chiamabile ? piano.tetti[g.nome] ?? null : null)
 const caricamento = ref(true)
 const errore = ref('')
 const ricerca = ref('')
@@ -111,7 +114,7 @@ const visibili = computed(() => {
       <!-- chi viene chiamato esce dalla lista e gli altri salgono scorrendo; mentre si cerca la lista cambia di colpo -->
       <TransitionGroup v-if="visibili.length" tag="ul" :name="ricerca ? 'disponibile-ferma' : 'disponibile'" class="disponibili__elenco">
         <li v-for="g in visibili" :key="g.idDiscord">
-          <span class="disponibili__nome" :title="g.nome">{{ g.nome }}</span>
+          <span class="disponibili__nome" :class="{ 'disponibili__nome--piano': tettoDi(g) !== null }" :title="tettoDi(g) !== null ? `${g.nome}, nel tuo piano fino a ${tettoDi(g)}` : g.nome">{{ g.nome }}</span>
           <span class="disponibili__elo">{{ g.elo }}</span>
           <button v-if="chiamabile" type="button" class="btn btn--sm disponibili__chiama" :disabled="!tuoTurno" :title="tuoTurno ? '' : 'Non è il tuo turno'" :aria-label="`Fai un'offerta per ${g.nome}`" @click="apri(g)">Offri</button>
         </li>
@@ -123,6 +126,9 @@ const visibili = computed(() => {
   <FinestraModale v-if="scelto" titolo="Fai un'offerta" @chiudi="chiudi">
     <form class="offerta" @submit.prevent="conferma">
       <p>Sei sicuro di voler fare un'offerta per <strong>{{ scelto.nome }}</strong>?</p>
+      <p v-if="rigaDi(scelto.nome)" class="piccolo">
+        Stima {{ testoStima(rigaDi(scelto.nome)) }} {{ moneta.nome }}<template v-if="tettoDi(scelto) !== null">, il tuo tetto è {{ tettoDi(scelto) }}</template>.
+      </p>
       <label class="offerta__campo">
         <span>Prima puntata:</span>
         <input v-model.number="primaPuntata" v-focus type="number" min="1" :max="massimo" step="1" class="campo" required />
@@ -164,6 +170,7 @@ const visibili = computed(() => {
 .offerta__campo { display: grid; gap: var(--space-2xs, 4px); }
 .offerta__azioni { display: flex; justify-content: flex-end; gap: var(--space-xs); }
 .disponibili__nome { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disponibili__nome--piano { color: var(--color-accent); font-weight: 600; }
 .disponibili__elo { font-variant-numeric: tabular-nums; font-weight: 600; }
 
 /* ---------- movimento ---------- */

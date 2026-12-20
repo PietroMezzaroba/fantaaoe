@@ -84,7 +84,10 @@ const etichettaStato = { disponibile: 'disponibile', forse: 'forse', indisponibi
   <section class="io-sezione" aria-labelledby="io-capitano">
     <div class="io-sezione__testa">
       <h2 id="io-capitano">La tua squadra</h2>
-      <RouterLink v-if="astaAttiva" to="/asta/inizia" class="btn">Entra nell'asta</RouterLink>
+      <span class="form-riga">
+        <RouterLink to="/asta/piano" class="btn btn--linea">Prepara l'asta</RouterLink>
+        <RouterLink v-if="astaAttiva" to="/asta/inizia" class="btn">Entra nell'asta</RouterLink>
+      </span>
     </div>
 
     <StatoDati
