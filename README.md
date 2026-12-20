@@ -152,4 +152,8 @@ Le pagine pubbliche non hanno dati personali: niente id Discord, niente note deg
 
 Sito di **Pietro** e **Jason** (`Cala86`) per la community **Age of Empires Italia**, con le idee di admin e giocatori. Le stime dell'asta partono da un foglio di **mordicchiotto**.
 
+## Licenza
+
+Il codice è sotto licenza [MIT](LICENSE): si può leggere, copiare e riusare citando la fonte. Immagini, stemmi, sprite e musiche di Age of Empires II restano di Microsoft e non sono coperti dalla licenza.
+
 <sub>FantaAge was created under Microsoft's "[Game Content Usage Rules](https://www.xbox.com/en-US/developers/rules)" using assets from Age of Empires II: Definitive Edition, and it is not endorsed by or affiliated with Microsoft.</sub>
