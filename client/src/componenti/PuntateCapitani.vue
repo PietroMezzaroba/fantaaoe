@@ -383,7 +383,7 @@ const spazi = (c) => {
 .puntate__timer-testo { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; min-width: 2ch; text-align: center; }
 .puntate__stato div { display: flex; align-items: baseline; gap: var(--space-sm); }
 .puntate__stato dt { color: var(--color-ink-2); }
-.puntate__elo { margin-left: var(--space-xs); font-size: var(--text-sm); font-weight: 400; color: var(--color-ink-2); }
+.puntate__elo { margin-left: var(--space-xs); white-space: nowrap; font-size: var(--text-sm); font-weight: 400; color: var(--color-ink-2); }
 .puntate__stato dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .puntate__offerta { display: grid; gap: var(--space-sm); padding-top: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule-2); }
 /* tasti non utilizzabili (offerte, streamer): grigi, non verdi, e senza effetto al passaggio del mouse */
