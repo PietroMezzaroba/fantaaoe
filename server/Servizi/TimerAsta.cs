@@ -12,6 +12,11 @@ namespace FantaAoe.Api;
 /// </summary>
 public sealed class TimerAsta(NpgsqlDataSource? db, IHubContext<AstaHub> hub, ILogger<TimerAsta> log) : IHostedService
 {
+    // si guarda la scadenza un attimo dopo: Task.Delay può svegliarsi un millesimo prima dell'ora scritta nel database
+    private static readonly TimeSpan Margine = TimeSpan.FromMilliseconds(30);
+    private static readonly TimeSpan PausaTraTentativi = TimeSpan.FromMilliseconds(300);
+    private const int TentativiMassimi = 20;
+
     private CancellationTokenSource? attesa;
     private readonly object blocco = new();
 
@@ -69,10 +74,24 @@ public sealed class TimerAsta(NpgsqlDataSource? db, IHubContext<AstaHub> hub, IL
     {
         try
         {
-            var ritardo = scadenza - DateTimeOffset.UtcNow;
+            var ritardo = scadenza - DateTimeOffset.UtcNow + Margine;
             if (ritardo > TimeSpan.Zero) await Task.Delay(ritardo, token);
-            if (token.IsCancellationRequested) return;
-            await Scatta();
+            // Se il database dice che manca ancora un attimo, o non risponde, si riprova: altrimenti l'offerta resterebbe
+            // ferma a zero finché lo streamer non la chiude a mano. Un rilancio o una pausa annullano questa attesa (token).
+            for (var tentativo = 1; tentativo <= TentativiMassimi; tentativo++)
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    if (await Scatta()) return;
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    log.LogError(e, "Timer dell'asta: errore alla scadenza (tentativo {Tentativo})", tentativo);
+                }
+                await Task.Delay(PausaTraTentativi, token);
+            }
+            log.LogError("Timer dell'asta: offerta non chiusa dopo {Tentativi} tentativi, la chiude lo streamer", TentativiMassimi);
         }
         catch (OperationCanceledException)
         {
@@ -84,13 +103,14 @@ public sealed class TimerAsta(NpgsqlDataSource? db, IHubContext<AstaHub> hub, IL
         }
     }
 
-    private async Task Scatta()
+    /// <returns>true se non c'è altro da fare; false se per il database la scadenza non è ancora passata</returns>
+    private async Task<bool> Scatta()
     {
-        if (db is null) return;
+        if (db is null) return true;
         await using var c = await db.OpenConnectionAsync();
         var errore = await AstaController.ChiudiOfferta(c, soloSeScaduta: true);
-        if (errore is null)
-            await AstaController.Notifica(hub, c, "acquisto");
-        // altrimenti: nessuna offerta da chiudere, o qualcuno ha rilanciato (e ha già riprogrammato il timer)
+        if (errore is { } e) return e.Errore != AstaController.NonAncoraScaduto; // altrimenti: nessuna offerta da chiudere
+        await AstaController.Notifica(hub, c, "acquisto");
+        return true;
     }
 }

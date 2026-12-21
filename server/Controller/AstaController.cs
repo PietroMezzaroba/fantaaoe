@@ -106,6 +106,11 @@ public class AstaController : ControllerBase
         return Results.Ok(new { faseChiamata = t.InChiamata, capitano = t.NomeCapitano, tuoTurno, massimo });
     }
 
+    // Chiamate e offerte valgono solo ad asta attiva: il sito nasconde già la pagina, ma decide il server
+    internal static Task<bool> AstaAttiva(NpgsqlConnection c, NpgsqlTransaction? tx = null) =>
+        c.ExecuteScalarAsync<bool>(
+            "select exists(select 1 from fanta_torneo.configurazioni where chiave = 'stato_globale_asta' and valore = 'asta attiva')", transaction: tx);
+
     public sealed record RichiestaChiamata(string? IdGiocatore, int? Puntata);
 
     // Prima chiamata di un giocatore: scrive il record in asta_giocatori_chiamati. Serve che sia il turno del capitano
@@ -127,6 +132,8 @@ public class AstaController : ControllerBase
         await using var tx = await c.BeginTransactionAsync();
         await c.ExecuteAsync("select pg_advisory_xact_lock(727001)", transaction: tx);
 
+        if (!await AstaAttiva(c, tx))
+            return Results.Json(new { errore = "L'asta non è in corso." }, statusCode: 409);
         var t = await TrovaTurno(c, tx);
         if (!t.InChiamata)
             return Results.Json(new { errore = "Non è il momento di chiamare un giocatore." }, statusCode: 409);
@@ -343,6 +350,8 @@ public class AstaController : ControllerBase
     // Chiude l'offerta in corso: il giocatore va alla squadra del miglior offerente, che paga; la chiamata passa a 'acquistato',
     // la fase a 'acquisto fatto' e il timer si spegne. Serve allo streamer ("Termina offerta") e alla scadenza del timer
     // (soloSeScaduta: si controlla, dopo il blocco, che nel frattempo nessuno abbia rilanciato). Restituisce l'errore o null.
+    internal const string NonAncoraScaduto = "Il timer non è ancora scaduto.";
+
     internal static async Task<(int Codice, string Errore)?> ChiudiOfferta(NpgsqlConnection c, bool soloSeScaduta)
     {
         await using var tx = await c.BeginTransactionAsync();
@@ -357,7 +366,7 @@ public class AstaController : ControllerBase
         {
             var scaduta = await c.ExecuteScalarAsync<bool>(
                 "select coalesce((select valore::timestamptz <= now() from fanta_torneo.configurazioni where chiave = 'scadenza_asta'), false)", transaction: tx);
-            if (!scaduta) return (409, "Il timer non è ancora scaduto.");
+            if (!scaduta) return (409, NonAncoraScaduto);
         }
 
         var migliore = await c.QueryFirstOrDefaultAsync<(string Capitano, int Puntata)?>(
@@ -549,6 +558,8 @@ public class AstaController : ControllerBase
         await using var tx = await c.BeginTransactionAsync();
         await c.ExecuteAsync("select pg_advisory_xact_lock(727001)", transaction: tx);
 
+        if (!await AstaAttiva(c, tx))
+            return Results.Json(new { errore = "L'asta non è in corso." }, statusCode: 409);
         var fase = await c.ExecuteScalarAsync<string?>("select valore from fanta_torneo.configurazioni where chiave = 'fase_flusso_asta'", transaction: tx);
         var giocatore = fase == "fase di acquisto"
             ? await c.ExecuteScalarAsync<string?>("select id_utente from fanta_torneo.asta_giocatori_chiamati where stato = 'fase di acquisto' order by data_inserimento desc limit 1", transaction: tx)
