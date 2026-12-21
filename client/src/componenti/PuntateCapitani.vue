@@ -90,7 +90,7 @@ onMounted(() => {
     applica(e.puntate)
     // chi ha comprato ha meno crediti, chi si è visto eliminare un acquisto li riprende
     if (['acquisto', 'eliminato', 'stato'].includes(e.tipo)) sparpaglia(() => carica(true), props.spettatore)
-  }, suRiconnesso: refresh, suPresenze: (ids) => { connessi.value = new Set(ids) } })
+  }, suRiconnesso: () => { refresh(); carica(true) }, suPresenze: (ids) => { connessi.value = new Set(ids) } })
   if (!props.spettatore) esciDallaPagina = presenzaPagina() // da qui in poi il capitano risulta connesso (cerchio verde)
 })
 onBeforeUnmount(() => {
