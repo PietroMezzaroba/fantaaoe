@@ -3,7 +3,7 @@
 //  - astaAggiornata / astaPresenze: eventi in diretta dell'asta e presenze dei capitani;
 //  - Pagina(percorso): comunica al server la pagina attuale per la dashboard admin "Persone online";
 //  - sitoOnline: istantanea in diretta ricevuta solo dagli admin iscritti con SeguiOnline(true).
-import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
+import { HttpTransportType, HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
 
 const ascoltatori = new Set()
 const ascoltatoriOnline = new Set()
@@ -18,6 +18,27 @@ let ultimoOnline = null // ultima istantanea "Persone online" (solo per admin)
 let statoLive = 'spento' // 'spento' | 'connessione' | 'connesso' | 'riconnessione'
 let connessione = null
 let tentativo = null
+// Il WebSocket apre un collegamento nuovo, che può finire su un ingresso pubblico guasto e restare appeso senza errore.
+// In quel caso si passa a SSE/long polling, che viaggiano sul collegamento già aperto con cui è arrivata la pagina.
+const ATTESA_AVVIO = 6000
+const ATTESA_RIPRESA = 12000
+let senzaWebSocket = false
+let eventiPersi = false // dopo un cambio di canale i componenti devono rileggere i dati
+let guardia = null
+
+function cambiaCanale(c) {
+  if (connessione !== c || c.state === 'Connected') return
+  senzaWebSocket = !senzaWebSocket // se anche l'altro canale resta appeso si torna al primo
+  eventiPersi = true
+  connessione = null
+  c.stop().catch(() => {})
+  if (serveConnessione()) avvia()
+}
+
+function sorveglia(c, attesa) {
+  clearTimeout(guardia)
+  guardia = setTimeout(() => cambiaCanale(c), attesa)
+}
 
 function impostaStato(nuovo) {
   if (statoLive === nuovo) return
@@ -50,7 +71,7 @@ function sincronizzaStatoSulServer() {
 function avvia() {
   if (connessione) return
   const c = new HubConnectionBuilder()
-    .withUrl('/hubs/asta')
+    .withUrl('/hubs/asta', senzaWebSocket ? { transport: HttpTransportType.ServerSentEvents | HttpTransportType.LongPolling } : {})
     .withAutomaticReconnect([0, 2000, 5000, 10000, 30000]) // riconnessione dopo una caduta
     .withKeepAliveInterval(5000) // in linea con il server: ping ogni 5 s, collegamento perso dopo 15 s di silenzio
     .withServerTimeout(15000)
@@ -82,11 +103,14 @@ function avvia() {
   c.on('chatStato', (aperta) => chat?.suStato(aperta))
 
   c.onreconnecting(() => {
-    if (connessione === c) impostaStato('riconnessione')
+    if (connessione !== c) return
+    impostaStato('riconnessione')
+    sorveglia(c, ATTESA_RIPRESA)
   })
   // dopo una riconnessione si possono aver perso eventi: si riallinea lo stato sul server e i componenti rileggono i dati
   c.onreconnected(() => {
     if (connessione !== c) return
+    clearTimeout(guardia)
     impostaStato('connesso')
     sincronizzaStatoSulServer()
     ascoltatori.forEach((a) => a.suRiconnesso?.())
@@ -104,13 +128,20 @@ function avvia() {
 async function connetti(c) {
   if (connessione !== c) return
   impostaStato('connessione')
+  sorveglia(c, ATTESA_AVVIO)
   try {
     await c.start()
     if (connessione !== c) return
+    clearTimeout(guardia)
     impostaStato('connesso')
     sincronizzaStatoSulServer()
+    if (eventiPersi) {
+      eventiPersi = false
+      ascoltatori.forEach((a) => a.suRiconnesso?.())
+    }
   } catch {
     if (connessione === c && serveConnessione()) {
+      clearTimeout(guardia)
       impostaStato('riconnessione')
       tentativo = setTimeout(() => connetti(c), 5000)
     }
