@@ -9,6 +9,7 @@ const ascoltatori = new Set()
 const ascoltatoriOnline = new Set()
 const ascoltatoriRuoli = new Set()
 const ascoltatoriIscrizioni = new Set()
+let chat = null // la chat dell'asta aperta in pagina: { suIngresso(stato), suMessaggio(m), suTolti(ids), suStato(aperta) }
 let sitoAttivo = 0 // quante radici dell'app tengono viva la presenza sul sito (0 o 1)
 let pagineConElenco = 0 // quante pagine con l'elenco dei capitani sono aperte (di solito 0 o 1)
 let paginaCorrente = '/'
@@ -43,6 +44,7 @@ function sincronizzaStatoSulServer() {
   inviaPagina()
   inviaPresenza()
   inviaSeguiOnline()
+  entraInChat()
 }
 
 function avvia() {
@@ -73,6 +75,11 @@ function avvia() {
   })
   // qualcuno si è appena iscritto al FantaAge ({ nick }): avviso col corno e riga nuova in /iscritti
   c.on('nuovaIscrizione', (dati) => ascoltatoriIscrizioni.forEach((fn) => fn(dati)))
+
+  // chat di chi guarda l'asta: arriva solo a chi ha aperto la pagina
+  c.on('chatMessaggio', (m) => chat?.suMessaggio(m))
+  c.on('chatTolti', (ids) => chat?.suTolti(ids))
+  c.on('chatStato', (aperta) => chat?.suStato(aperta))
 
   c.onreconnecting(() => {
     if (connessione === c) impostaStato('riconnessione')
@@ -189,6 +196,38 @@ export function ascoltaAsta(ascoltatore) {
     chiudiSeInutile()
   }
 }
+
+// ---------- chat dell'asta ----------
+async function entraInChat() {
+  if (!chat || connessione?.state !== 'Connected') return
+  const mia = chat
+  try {
+    const stato = await connessione.invoke('ChatEntra')
+    if (chat === mia) mia.suIngresso(stato)
+  } catch {
+    /* alla prossima riconnessione si riprova; l'asta funziona anche senza chat */
+  }
+}
+
+// Apre la chat e restituisce la funzione che la chiude.
+export function apriChat(ascoltatore) {
+  chat = ascoltatore
+  avvia()
+  entraInChat()
+  return () => {
+    if (chat !== ascoltatore) return
+    chat = null
+    if (connessione?.state === 'Connected') connessione.invoke('ChatEsci').catch(() => {})
+  }
+}
+
+// Restituisce null se il messaggio è partito, altrimenti il motivo da mostrare.
+export async function scriviInChat(testo) {
+  const nonParte = 'Collegamento assente: riprova tra qualche secondo.'
+  if (connessione?.state !== 'Connected') return nonParte
+  return connessione.invoke('ChatScrivi', testo).catch(() => nonParte)
+}
+export const moderaChat = (azione, valore) => connessione?.invoke(azione, valore).catch(() => {})
 
 // Dopo ogni acquisto chi guarda rilegge le rose: con tanti spettatori le richieste si spargono in poco più di un secondo.
 // Capitani e streamer (spettatore = false) rileggono subito.
