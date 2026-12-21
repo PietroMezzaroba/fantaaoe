@@ -8,6 +8,7 @@ import { statoAsta, giornoAsta } from '../statoAsta.js'
 import FinestreSquadre from '../componenti/FinestreSquadre.vue'
 import GiocatoriDisponibili from '../componenti/GiocatoriDisponibili.vue'
 import PuntateCapitani from '../componenti/PuntateCapitani.vue'
+import ChatAsta from '../componenti/ChatAsta.vue'
 
 // capitani -> "Entra e fai offerte" (solo ad asta attiva), streamer -> "Gestisci l'asta" (solo il ruolo esatto, admin escluso)
 const eCapitano = computed(() => statoAsta.attiva && sessione.autenticato && sessione.ruoli.includes('capitano'))
@@ -39,6 +40,7 @@ const eStreamer = computed(() => sessione.autenticato && sessione.ruoli.includes
 
   <div v-if="statoAsta.attiva" class="spettatori">
     <PuntateCapitani :offerte="false" spettatore />
+    <div class="spettatori__chat"><ChatAsta /></div>
     <div class="spettatori__liberi"><GiocatoriDisponibili spettatore /></div>
   </div>
   <FinestreSquadre v-if="statoAsta.attiva || statoAsta.finita" spettatore />
@@ -48,12 +50,18 @@ const eStreamer = computed(() => sessione.autenticato && sessione.ruoli.includes
 /* pulsanti larghi in cima alla pagina, uno accanto all'altro a dividersi la larghezza */
 .azioni-asta { display: flex; flex-wrap: wrap; gap: var(--space-md); margin-bottom: var(--space-lg); }
 .azioni-asta__btn { flex: 1 1 12rem; justify-content: center; padding-block: var(--space-md); font-size: var(--text-lg); }
-/* puntate a sinistra, giocatori liberi a destra alti quanto le puntate (scorrono dentro); sul telefono uno sotto l'altro */
-.spettatori { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); gap: var(--space-md); margin-bottom: var(--space-lg); }
-.spettatori__liberi { position: relative; min-height: 24rem; }
-.spettatori__liberi > :deep(.disponibili) { position: absolute; inset: 0; }
+/* puntate a sinistra, poi chat e giocatori liberi alti quanto le puntate (scorrono dentro). Su schermi medi la chat va sotto,
+   a tutta larghezza; sul telefono puntate, chat e giocatori uno sotto l'altro */
+.spettatori { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem) minmax(14rem, 17rem); gap: var(--space-md); margin-bottom: var(--space-lg); }
+.spettatori__liberi, .spettatori__chat { position: relative; min-height: 24rem; }
+.spettatori__liberi > :deep(.disponibili), .spettatori__chat > :deep(.chat) { position: absolute; inset: 0; }
+@media (max-width: 1180px) {
+  .spettatori { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
+  .spettatori__chat { order: 1; grid-column: 1 / -1; min-height: 0; height: 20rem; }
+}
 @media (max-width: 820px) {
   .spettatori { grid-template-columns: minmax(0, 1fr); }
+  .spettatori__chat { order: 0; height: 22rem; }
   .spettatori__liberi { min-height: 0; height: 20rem; }
 }
 </style>

@@ -93,6 +93,7 @@ public class Program
         });
         builder.Services.AddSingleton<PresenzeAsta>();
         builder.Services.AddSingleton<PresenzeSito>();
+        builder.Services.AddSingleton<ChatAsta>();
         builder.Services.AddSingleton<CacheRuoli>();
         builder.Services.AddTransient<IClaimsTransformation, TrasformaRuoliDalDb>();
         builder.Services.AddHostedService<OsservatoreRuoli>();
