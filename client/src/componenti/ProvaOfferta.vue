@@ -5,9 +5,9 @@ import { ref, computed, onBeforeUnmount } from 'vue'
 
 const PRIMA = 14
 const TEMPO_CHIAMATA = 30
-const TEMPO_RILANCIO = 20
+const TEMPO_RILANCIO = 15
 const RILANCI_ALTRO = 2
-const MASSIMO = 393
+const MASSIMO = 392
 
 const stato = ref('ferma') // ferma | corso | finita
 const massima = ref(PRIMA)

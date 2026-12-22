@@ -4,7 +4,7 @@
 // Sono stime ricavate dagli ELO, non prezzi di aste passate: conta più l'ordine dei giocatori che la cifra esatta.
 
 export const BUDGET_INIZIALE = 401 // regolamento: Berlu di ogni capitano prima dell'asta
-export const GIOCATORI_PER_SQUADRA = 10 // regolamento, capitano compreso
+export const GIOCATORI_PER_SQUADRA = 11 // capitano compreso, come giocatori_per_squadra nel database
 
 const QUOTA_SPESA = 0.97 // qualche Berlu avanza sempre
 const ESPONENTE = 2 // più è alto, più i primi costano rispetto agli altri

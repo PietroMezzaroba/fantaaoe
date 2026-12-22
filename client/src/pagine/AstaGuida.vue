@@ -55,7 +55,7 @@ const ultimo = computed(() => ordine.value.at(-1)?.capitano)
       </li>
       <li>
         <h3>Guarda il tempo</h3>
-        <p>30&nbsp;secondi dopo la chiamata. Ogni rilancio lo riporta a 20. Sotto i 5 diventa rosso.</p>
+        <p>30&nbsp;secondi dopo la chiamata. Ogni rilancio lo riporta a 15. Andando avanti con l'asta questi 15 calano un po' alla volta, fino a 10. Sotto i 5 diventa rosso.</p>
       </li>
       <li>
         <h3>Aggiudicato, si riparte</h3>
@@ -64,9 +64,9 @@ const ultimo = computed(() => ordine.value.at(-1)?.capitano)
     </ol>
 
     <h2>I tuoi Berlu</h2>
-    <p>Ne hai 401 per 9 giocatori: il decimo della squadra sei tu. Devi tenerne 1 per ogni posto che resta vuoto, e il sito ti blocca se vai oltre. Accanto alla casella leggi sempre il tuo massimo.</p>
+    <p>Ne hai 401 e puoi comprare fino a 10 giocatori: l'undicesimo della squadra sei tu. Devi tenerne 1 per ogni posto che resta vuoto, e il sito ti blocca se vai oltre. Accanto alla casella leggi sempre il tuo massimo.</p>
     <p class="guida__esempio">Ti mancano 3 giocatori e hai 20 Berlu: puoi offrire al massimo <strong>18</strong>.</p>
-    <p>Puoi comprare chi vuoi, di qualsiasi fascia. In squadra i 3 con l'ELO più alto giocano in A, i 3 dopo in B, gli altri 4 in C. Conti anche tu.</p>
+    <p>Puoi comprare chi vuoi, di qualsiasi fascia. In squadra i 3 con l'ELO più alto giocano in A, i 3 dopo in B, gli altri in C. Conti anche tu.</p>
 
     <h2>Chi chiama e quando</h2>
     <ol v-if="ordine.length" class="guida__ordine">
