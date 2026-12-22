@@ -8,6 +8,7 @@ import NumeroVivo from './NumeroVivo.vue'
 import { sessione } from '../sessione.js'
 import { ascoltaAsta, presenzaPagina, sparpaglia } from '../astaLive.js'
 import { moneta, caricaValuta } from '../valuta.js'
+import { caricaFrasi, fraseDi } from '../frasi.js'
 
 // offerte = false: senza l'area "Fai un'offerta" (la pagina di gestione non può fare offerte)
 // streamer = true: area con "Termina offerta" e "Avvia nuova offerta" (pagina di gestione)
@@ -85,6 +86,7 @@ let smettiDiAscoltare = () => {}
 let esciDallaPagina = () => {}
 onMounted(() => {
   caricaValuta()
+  caricaFrasi()
   refresh()
   smettiDiAscoltare = ascoltaAsta({ suEvento: (e) => {
     applica(e.puntate)
@@ -152,6 +154,9 @@ const messaggi = computed(() => {
     const di = capitani.value.find((x) => x.idCapitano === idChiamante.value)
     if (di) m.push({ chiave: 'turno', evidenza: true, testo: `${di.nome} deve fare la sua chiamata` })
   }
+  // la frase di chi è all'asta sta qui, in un riquadro che scorre: così non toglie posto a capitani e offerte
+  const frase = fraseDi(giocatoreInAsta.value)
+  if (frase) m.push({ chiave: `frase-${giocatoreInAsta.value}`, tipo: 'frase', nome: giocatoreInAsta.value, testo: frase })
   for (const l of log.value) {
     const testo = {
       chiamata: `${l.capitano} ha chiamato ${l.giocatore} con una prima offerta da ${l.valore} ${moneta.nome}`,
@@ -339,7 +344,7 @@ const spazi = (c) => {
         <p id="fatti-titolo" class="puntate__etichetta">Stato dell'asta</p>
         <TransitionGroup tag="ul" name="fatto" class="puntate__fatti-elenco" aria-live="polite">
           <li v-for="m in messaggi" :key="m.chiave" :class="[m.tipo, { evidenza: m.evidenza }]">
-            <span>{{ m.testo }}</span>
+            <span><strong v-if="m.nome">{{ m.nome }}</strong> {{ m.testo }}</span>
             <time v-if="m.quando">{{ m.quando }}</time>
           </li>
           <li v-if="!messaggi.length" key="vuoto" class="vuoto">Nessuna attività per ora.</li>
@@ -391,14 +396,17 @@ const spazi = (c) => {
   background: var(--color-paper-3); border-color: var(--color-rule-2); color: var(--color-muted);
   opacity: 1; cursor: not-allowed; box-shadow: none;
 }
-.puntate__fatti { display: grid; gap: var(--space-xs); padding-top: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule-2); min-height: 0; }
-.puntate__fatti-elenco { list-style: none; margin: 0; padding: 0; max-height: 9rem; overflow: auto; font-size: var(--text-sm); }
+/* se lo spazio non basta si accorcia questo registro, non l'elenco dei capitani */
+.puntate__fatti { display: flex; flex-direction: column; flex: 0 50 auto; gap: var(--space-xs); padding-top: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule-2); min-height: 5rem; }
+.puntate__fatti-elenco { list-style: none; margin: 0; padding: 0; min-height: 0; max-height: 9rem; overflow: auto; font-size: var(--text-sm); }
 .puntate__fatti-elenco li {
   display: flex; justify-content: space-between; gap: var(--space-sm); padding: 2px var(--space-xs);
   border-bottom: var(--rule-hair) dashed var(--color-rule);
 }
 .puntate__fatti-elenco li.evidenza { font-weight: 700; background: color-mix(in oklch, oklch(86% 0.14 100) 34%, transparent); }
 .puntate__fatti-elenco li.acquisto { font-weight: 600; }
+.puntate__fatti-elenco li.frase { padding-block: var(--space-xs); line-height: 1.4; }
+.puntate__fatti-elenco li.frase strong { color: var(--color-accent); }
 .puntate__fatti-elenco li.vuoto { color: var(--color-muted); }
 .puntate__fatti-elenco time { flex: 0 0 auto; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .conferma { display: grid; gap: var(--space-md); }
