@@ -6,8 +6,8 @@ import { useRoute } from 'vue-router'
 import ChatAsta from './ChatAsta.vue'
 
 const route = useRoute()
-// dove si offre o si gestisce l'asta i tasti stanno a destra: lì la nuvoletta va a sinistra
-const aSinistra = computed(() => ['/asta/inizia', '/asta/gestisci'].includes(route.path))
+// dove si offre o si gestisce l'asta: sul telefono la nuvoletta coprirebbe i tasti
+const operativa = computed(() => ['/asta/inizia', '/asta/gestisci'].includes(route.path))
 
 const aperta = ref(false)
 const nuovi = ref(0)
@@ -32,7 +32,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', suTasto))
 </script>
 
 <template>
-  <div class="chatmobile" :class="{ 'chatmobile--sinistra': aSinistra }">
+  <div class="chatmobile" :class="{ 'chatmobile--operativa': operativa }">
     <div v-show="aperta" id="chatmobile-riquadro" class="chatmobile__riquadro">
       <ChatAsta ref="chat" @messaggio="suMessaggio">
         <button type="button" class="chatmobile__chiudi" aria-label="Riduci la chat" title="Riduci la chat" @click="chiudi">
@@ -51,10 +51,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', suTasto))
 </template>
 
 <style scoped>
-.chatmobile { position: fixed; right: var(--space-md); bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-sticky); }
-.chatmobile--sinistra { right: auto; left: var(--space-md); }
+/* a sinistra: a destra ci sono i tasti delle offerte e gli ELO dei giocatori */
+.chatmobile { position: fixed; left: var(--space-md); bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-sticky); }
 /* sul telefono coprirebbe la casella e i tasti dell'offerta: lì la chat non c'è, si legge dalla pagina Asta */
-@media (max-width: 820px) { .chatmobile--sinistra { display: none; } }
+@media (max-width: 820px) { .chatmobile--operativa { display: none; } }
 .chatmobile__tasto {
   position: relative; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; padding: 0; border: 0; border-radius: 50%;
   background: var(--color-accent); color: var(--color-paper); cursor: pointer; box-shadow: 0 4px 16px oklch(10% 0.02 255 / 0.5);
