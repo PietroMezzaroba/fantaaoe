@@ -277,7 +277,7 @@ onMounted(caricaTutto)
                 <td class="forte">{{ s.nome }}</td>
                 <td>{{ s.capitanoNome }}</td>
                 <td class="piccolo muto">{{ s.capitanoDiscordId || '—' }}</td>
-                <td class="num">{{ s.nGiocatori }}/10</td>
+                <td class="num">{{ s.nGiocatori }}/11</td>
                 <td class="num forte">{{ s.berluResidui }} / {{ s.berluIniziali }}</td>
                 <td class="num">
                   <button type="button" class="btn btn--linea btn--sm" :disabled="occupato" @click="eliminaSquadra(s.id)">Elimina</button>
