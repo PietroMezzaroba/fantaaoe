@@ -1,10 +1,12 @@
 <script setup>
-// Chat di chi guarda l'asta (pagina /asta). Leggono tutti, scrive chi è entrato con Discord. I messaggi stanno solo nella
+// Chat dell'asta, dentro la nuvoletta (NuvolaChat). Leggono tutti, scrive chi è entrato con Discord. I messaggi stanno solo nella
 // memoria del server: niente storico. Admin e streamer hanno i comandi per togliere un messaggio, silenziare e chiudere.
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { sessione, accedi, linkAccesso } from '../sessione.js'
 import { apriChat, scriviInChat, moderaChat } from '../astaLive.js'
+
+const emit = defineEmits(['messaggio']) // un messaggio nuovo: la nuvoletta chiusa li conta
 
 const MASSIMO = 200
 const TENUTI = 200
@@ -47,6 +49,7 @@ onMounted(() => {
       if (messaggi.value.some((x) => x.id === m.id)) return
       const segui = inFondo()
       messaggi.value.push(m)
+      emit('messaggio')
       if (messaggi.value.length > TENUTI) messaggi.value.splice(0, messaggi.value.length - TENUTI)
       if (segui) vaiInFondo()
       else daLeggere.value++
@@ -56,6 +59,12 @@ onMounted(() => {
   })
 })
 onBeforeUnmount(() => chiudi())
+
+// da chiuso il riquadro non ha altezza: all'apertura si va in fondo e, con mouse e tastiera, si può scrivere subito
+defineExpose({ mostra() {
+  vaiInFondo()
+  if (matchMedia('(pointer: fine)').matches) (casella.value ?? elenco.value)?.focus()
+} })
 
 const restano = computed(() => MASSIMO - testo.value.length)
 async function invia() {
@@ -87,6 +96,7 @@ const ora = (ms) => new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', 
       <button v-if="puoModerare" type="button" class="btn btn--linea btn--sm" @click="moderaChat('ChatApri', !aperta)">
         {{ aperta ? 'Chiudi la chat' : 'Riapri la chat' }}
       </button>
+      <slot />
     </div>
 
     <div class="chat__corpo">
@@ -128,7 +138,7 @@ const ora = (ms) => new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', 
   display: flex; flex-direction: column; gap: var(--space-xs); height: 100%; min-height: 0; padding: var(--space-xs);
   background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card);
 }
-.chat__testa { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--space-xs) var(--space-sm); }
+.chat__testa { display: flex; align-items: center; padding-left: var(--space-xs); flex-wrap: wrap; gap: var(--space-xs) var(--space-sm); }
 .chat__titolo { margin: 0; font-size: var(--text-lg); font-weight: 600; }
 .chat__corpo { position: relative; flex: 1 1 auto; min-height: 0; }
 .chat__elenco { list-style: none; margin: 0; padding: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; font-size: var(--text-sm); }

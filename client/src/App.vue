@@ -12,6 +12,7 @@ import AccessoSviluppo from './componenti/AccessoSviluppo.vue'
 import Atmosfera from './componenti/Atmosfera.vue'
 import { statoAsta, seguiStatoAsta } from './statoAsta.js'
 import AvvisoIscrizione from './componenti/AvvisoIscrizione.vue'
+import NuvolaChat from './componenti/NuvolaChat.vue'
 
 const route = useRoute()
 const handbook = ref(null)
@@ -130,6 +131,7 @@ onBeforeUnmount(() => {
   <EffettiUi />
   <Atmosfera />
   <AvvisoIscrizione />
+  <NuvolaChat v-if="statoAsta.attiva" />
   <AccessoSviluppo v-if="sessione.loginSviluppo" />
   </template>
 </template>
