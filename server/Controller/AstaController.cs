@@ -721,4 +721,20 @@ public class AstaController : ControllerBase
             """);
         return Results.Ok(righe);
     }
+
+    // La frase di ogni giocatore (frasi_giocatori). Lettura a parte, così un problema qui non tocca lo stato dell'asta.
+    [HttpGet("/api/asta/frasi")]
+    public async Task<IResult> Frasi()
+    {
+        if (db is null) return Results.Problem("Database non configurato", statusCode: 503);
+
+        await using var c = await db.OpenConnectionAsync();
+        var righe = await c.QueryAsync("""
+            select i.nickname as nome, f.frase
+            from fanta_torneo.frasi_giocatori f
+            join fanta_torneo.utenti_iscritti i on i.id_discord = f.id_discord
+            where i.nickname is not null
+            """);
+        return Results.Ok(righe);
+    }
 }

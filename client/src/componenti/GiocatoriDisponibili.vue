@@ -1,12 +1,13 @@
 <script setup>
 // Riquadro con i giocatori ancora disponibili: ricerca per nome (anche parziale) e, sotto, l'elenco con l'ELO a fianco.
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { api, apiPost } from '../api.js'
 import StatoDati from './StatoDati.vue'
 import FinestraModale from './FinestraModale.vue'
 import { ascoltaAsta, sparpaglia } from '../astaLive.js'
 import { moneta, caricaValuta } from '../valuta.js'
 import { piano, rigaDi, testoStima } from '../pianoAsta.js'
+import { caricaFrasi, fraseDi } from '../frasi.js'
 
 // chiamabile = true: ogni giocatore ha il tasto per fare la prima offerta (pagina "Inizia l'asta")
 // spettatore = true: pagina pubblica, riletture sparpagliate
@@ -18,6 +19,19 @@ const tettoDi = (g) => (props.chiamabile ? piano.tetti[g.nome] ?? null : null)
 const caricamento = ref(true)
 const errore = ref('')
 const ricerca = ref('')
+// una frase aperta alla volta: si legge sotto il nome, senza coprire puntate e timer
+const fraseAperta = ref(null)
+const titoloDi = (g) => (tettoDi(g) !== null ? `${g.nome}, nel tuo piano fino a ${tettoDi(g)}` : g.nome) + (fraseDi(g.nome) ? '. Clicca per la sua frase' : '')
+async function apriFrase(g, riga) {
+  fraseAperta.value = fraseAperta.value === g.idDiscord ? null : g.idDiscord
+  if (!fraseAperta.value) return
+  await nextTick()
+  // in fondo al riquadro la frase resterebbe tagliata: si scorre solo la lista, la pagina resta ferma
+  const lista = riga?.parentElement
+  if (!lista) return
+  const sotto = riga.getBoundingClientRect().bottom - lista.getBoundingClientRect().bottom
+  if (sotto > 0) lista.scrollTop += sotto
+}
 
 async function carica(silenzioso = false) {
   if (!silenzioso) caricamento.value = true
@@ -49,6 +63,7 @@ const ricarica = (silenzioso = true) => Promise.all([carica(silenzioso), props.c
 let smettiDiAscoltare = () => {}
 onMounted(() => {
   caricaValuta()
+  caricaFrasi()
   ricarica(false)
   smettiDiAscoltare = ascoltaAsta({ suEvento: (e) => !['offerta', 'timer'].includes(e.tipo) && sparpaglia(ricarica, props.spettatore), suRiconnesso: () => ricarica() })
 })
@@ -111,12 +126,25 @@ const visibili = computed(() => {
       testo-vuoto="Non ci sono giocatori disponibili."
       @riprova="carica()"
     >
-      <!-- chi viene chiamato esce dalla lista e gli altri salgono scorrendo; mentre si cerca la lista cambia di colpo -->
-      <TransitionGroup v-if="visibili.length" tag="ul" :name="ricerca ? 'disponibile-ferma' : 'disponibile'" class="disponibili__elenco">
+      <!-- chi viene chiamato esce dalla lista e gli altri salgono scorrendo; mentre si cerca o si legge una frase la lista cambia di colpo -->
+      <TransitionGroup v-if="visibili.length" tag="ul" :name="ricerca || fraseAperta ? 'disponibile-ferma' : 'disponibile'" class="disponibili__elenco">
         <li v-for="g in visibili" :key="g.idDiscord">
-          <span class="disponibili__nome" :class="{ 'disponibili__nome--piano': tettoDi(g) !== null }" :title="tettoDi(g) !== null ? `${g.nome}, nel tuo piano fino a ${tettoDi(g)}` : g.nome">{{ g.nome }}</span>
+          <!-- chi ha una frase ha il nome cliccabile: così in lista non si perde spazio -->
+          <component
+            :is="fraseDi(g.nome) ? 'button' : 'span'"
+            class="disponibili__nome"
+            :class="{ 'disponibili__nome--piano': tettoDi(g) !== null }"
+            :type="fraseDi(g.nome) ? 'button' : undefined"
+            :aria-expanded="fraseDi(g.nome) ? fraseAperta === g.idDiscord : undefined"
+            :title="titoloDi(g)"
+            @click="fraseDi(g.nome) && apriFrase(g, $event.currentTarget.closest('li'))"
+          >
+            <svg v-if="fraseDi(g.nome)" class="disponibili__virgolette" viewBox="0 0 16 12" width="11" height="9" aria-hidden="true"><path d="M0 12V7Q0 1 6 0v2.4Q3.4 3.2 3.3 6H6v6zM9 12V7q0-6 6-7v2.4Q12.4 3.2 12.3 6H15v6z" /></svg>
+            <span class="disponibili__testo">{{ g.nome }}</span>
+          </component>
           <span class="disponibili__elo">{{ g.elo }}</span>
           <button v-if="chiamabile" type="button" class="btn btn--sm disponibili__chiama" :disabled="!tuoTurno" :title="tuoTurno ? '' : 'Non è il tuo turno'" :aria-label="`Fai un'offerta per ${g.nome}`" @click="apri(g)">Offri</button>
+          <p v-if="fraseAperta === g.idDiscord && fraseDi(g.nome)" class="disponibili__frase"><strong>{{ g.nome }}</strong> {{ fraseDi(g.nome) }}</p>
         </li>
       </TransitionGroup>
       <p v-else class="muto piccolo">Nessun giocatore corrisponde a «{{ ricerca }}».</p>
@@ -126,6 +154,7 @@ const visibili = computed(() => {
   <FinestraModale v-if="scelto" titolo="Fai un'offerta" @chiudi="chiudi">
     <form class="offerta" @submit.prevent="conferma">
       <p>Sei sicuro di voler fare un'offerta per <strong>{{ scelto.nome }}</strong>?</p>
+      <p v-if="fraseDi(scelto.nome)" class="offerta__frase">{{ fraseDi(scelto.nome) }}</p>
       <p v-if="rigaDi(scelto.nome)" class="piccolo">
         Stima {{ testoStima(rigaDi(scelto.nome)) }} {{ moneta.nome }}<template v-if="tettoDi(scelto) !== null">, il tuo tetto è {{ tettoDi(scelto) }}</template>.
       </p>
@@ -153,7 +182,7 @@ const visibili = computed(() => {
 .disponibili__ricerca { width: 100%; }
 .disponibili__elenco { list-style: none; margin: 0; padding: 0; flex: 1 1 auto; min-height: 0; overflow: auto; font-size: var(--text-sm); }
 .disponibili__elenco li {
-  display: flex; justify-content: space-between; gap: var(--space-sm); padding: 1px var(--space-xs);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-xs); padding: 1px var(--space-xs);
   border-bottom: var(--rule-hair) dashed var(--color-rule);
 }
 .disponibili__elenco li { align-items: center; }
@@ -164,13 +193,23 @@ const visibili = computed(() => {
   opacity: 1; cursor: not-allowed; box-shadow: none;
 }
 .disponibili__chiama { flex: 0 0 auto; min-height: 0; height: auto; padding: 0 var(--space-xs); font-size: 0.7rem; line-height: 1.5; }
+button.disponibili__nome { padding: 0; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.disponibili__nome:hover, button.disponibili__nome[aria-expanded="true"] { color: var(--color-accent); }
+.disponibili__virgolette { flex: 0 0 auto; fill: var(--color-muted); }
+button.disponibili__nome:hover .disponibili__virgolette, button.disponibili__nome[aria-expanded="true"] .disponibili__virgolette { fill: var(--color-accent); }
+/* sul telefono la riga è alta abbastanza per il dito */
+@media (pointer: coarse) { button.disponibili__nome { min-height: 2.5rem; } }
+.disponibili__frase { flex: 1 0 100%; margin: 0; padding: 2px 0 var(--space-xs); color: var(--color-ink-2); line-height: 1.4; overflow-wrap: anywhere; }
+.disponibili__frase strong { color: var(--color-ink); }
+.offerta__frase { color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1.45; }
 .offerta { display: grid; gap: var(--space-md); }
 .offerta p { margin: 0; }
 .offerta__errore { color: var(--color-danger, #e5484d); }
 .offerta__campo { display: grid; gap: var(--space-2xs, 4px); }
 .offerta__azioni { display: flex; justify-content: flex-end; gap: var(--space-xs); }
-.disponibili__nome { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.disponibili__nome--piano { color: var(--color-accent); font-weight: 600; }
+.disponibili__nome { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.disponibili__testo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disponibili__nome--piano, button.disponibili__nome--piano { color: var(--color-accent); font-weight: 600; }
 .disponibili__elo { font-variant-numeric: tabular-nums; font-weight: 600; }
 
 /* ---------- movimento ---------- */
