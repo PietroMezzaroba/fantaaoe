@@ -1,12 +1,13 @@
 <script setup>
 // Pagina pubblica dell'asta: mentre è in corso chiunque (anche senza accesso) vede in diretta chi è all'asta, le puntate,
-// il timer, i giocatori ancora liberi e le rose che si riempiono, ma non può fare offerte. Finita l'asta restano le rose.
+// il timer, i giocatori ancora liberi e le rose che si riempiono, ma non può fare offerte. Finita l'asta restano le rose, con l'ELO medio per fascia.
 // Capitani e streamer hanno in più il pulsante per la loro pagina operativa.
 import { computed } from 'vue'
 import { sessione, puoEntrare } from '../sessione.js'
 import { statoAsta, giornoAsta } from '../statoAsta.js'
 import FinestreSquadre from '../componenti/FinestreSquadre.vue'
 import GiocatoriDisponibili from '../componenti/GiocatoriDisponibili.vue'
+import MediePerFascia from '../componenti/MediePerFascia.vue'
 import PuntateCapitani from '../componenti/PuntateCapitani.vue'
 
 // capitani -> "Entra e fai offerte" (solo ad asta attiva), streamer -> "Gestisci l'asta" (solo il ruolo esatto, admin escluso)
@@ -42,6 +43,7 @@ const eStreamer = computed(() => sessione.autenticato && sessione.ruoli.includes
     <PuntateCapitani :offerte="false" spettatore />
     <div class="spettatori__liberi"><GiocatoriDisponibili spettatore /></div>
   </div>
+  <MediePerFascia v-if="statoAsta.finita" />
   <FinestreSquadre v-if="statoAsta.attiva || statoAsta.finita" spettatore />
 </template>
 
