@@ -414,7 +414,9 @@ const spazi = (c) => {
 .conferma__azioni { display: flex; justify-content: flex-end; gap: var(--space-xs); }
 .puntate__errore { margin: 0; color: var(--color-danger, #e5484d); font-size: var(--text-sm); }
 .puntate__etichetta { margin: 0; font-size: var(--text-md); color: var(--color-ink-2); }
-.puntate__streamer { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-sm); }
+/* se tre tasti non ci stanno in fila, l'ultimo va a capo: tagliato non si potrebbe premere */
+.puntate__streamer { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.puntate__streamer > .btn { flex: 1 1 auto; justify-content: center; }
 .puntate__rialzi { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-sm); }
 .puntate__libera { display: flex; gap: var(--space-sm); }
 .puntate__libera .campo { flex: 1 1 auto; min-width: 0; }

@@ -10,8 +10,9 @@ import { piano, rigaDi, testoStima } from '../pianoAsta.js'
 import { caricaFrasi, fraseDi } from '../frasi.js'
 
 // chiamabile = true: ogni giocatore ha il tasto per fare la prima offerta (pagina "Inizia l'asta")
+// perTurno = true: ogni giocatore ha il tasto per chiamarlo a nome del capitano di turno (admin e streamer, "Gestisci l'asta")
 // spettatore = true: pagina pubblica, riletture sparpagliate
-const props = defineProps({ chiamabile: { type: Boolean, default: false }, spettatore: Boolean })
+const props = defineProps({ chiamabile: { type: Boolean, default: false }, perTurno: Boolean, spettatore: Boolean })
 
 const giocatori = ref([])
 // chi può chiamare vede evidenziati i giocatori del suo piano, con il tetto accanto al nome
@@ -46,20 +47,23 @@ async function carica(silenzioso = false) {
 }
 // i tasti "Offri" si attivano solo se è il turno dell'utente (fase chiamata giocatore e capitano di turno)
 const tuoTurno = ref(false)
+const diTurno = ref(null) // { id, nome } del capitano che deve chiamare; null = non è il momento di chiamare
 const massimoPrimaPuntata = ref(null) // quanto può spendere al massimo chi è di turno (credito meno la riserva per completare la squadra)
 async function caricaTurno() {
   try {
     const t = await api('asta/turno')
     tuoTurno.value = t.tuoTurno
+    diTurno.value = t.faseChiamata && t.idCapitano ? { id: t.idCapitano, nome: t.capitano } : null
     massimoPrimaPuntata.value = t.massimo ?? null
   } catch {
     tuoTurno.value = false
+    diTurno.value = null
     massimoPrimaPuntata.value = null
   }
 }
 // elenco e turno cambiano solo quando qualcuno chiama un giocatore: il server lo comunica (SignalR), niente polling
 // il turno serve solo a chi può chiamare; dopo il primo caricamento l'elenco resta a schermo mentre si rilegge
-const ricarica = (silenzioso = true) => Promise.all([carica(silenzioso), props.chiamabile && caricaTurno()])
+const ricarica = (silenzioso = true) => Promise.all([carica(silenzioso), (props.chiamabile || props.perTurno) && caricaTurno()])
 let smettiDiAscoltare = () => {}
 onMounted(() => {
   caricaValuta()
@@ -99,6 +103,30 @@ async function conferma() {
   }
 }
 
+// admin e streamer: chiamano un giocatore a nome del capitano di turno. La finestra tiene il capitano che mostra:
+// se intanto il turno passa a un altro, il server rifiuta
+const daChiamare = ref(null) // { giocatore, capitano }
+function apriPerTurno(g) {
+  daChiamare.value = { giocatore: g, capitano: diTurno.value }
+  erroreChiamata.value = ''
+}
+const chiudiPerTurno = () => { daChiamare.value = null }
+async function confermaPerTurno() {
+  if (invio.value) return
+  invio.value = true
+  erroreChiamata.value = ''
+  try {
+    await apiPost('asta/chiamata-per-turno', { idGiocatore: daChiamare.value.giocatore.idDiscord, idCapitano: daChiamare.value.capitano.id })
+    chiudiPerTurno()
+    await ricarica()
+  } catch (e) {
+    erroreChiamata.value = e.message
+    await caricaTurno()
+  } finally {
+    invio.value = false
+  }
+}
+
 // filtra per nome senza badare a maiuscole/minuscole e accenti
 const normalizza = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const visibili = computed(() => {
@@ -108,7 +136,7 @@ const visibili = computed(() => {
 </script>
 
 <template>
-  <section class="disponibili" aria-labelledby="disponibili-titolo">
+  <section class="disponibili" :class="{ 'disponibili--per-turno': perTurno }" aria-labelledby="disponibili-titolo">
     <h2 id="disponibili-titolo" class="disponibili__titolo">Giocatori disponibili</h2>
     <input
       v-model="ricerca"
@@ -144,6 +172,7 @@ const visibili = computed(() => {
           </component>
           <span class="disponibili__elo">{{ g.elo }}</span>
           <button v-if="chiamabile" type="button" class="btn btn--sm disponibili__chiama" :disabled="!tuoTurno" :title="tuoTurno ? '' : 'Non è il tuo turno'" :aria-label="`Fai un'offerta per ${g.nome}`" @click="apri(g)">Offri</button>
+          <button v-else-if="perTurno" type="button" class="btn btn--sm disponibili__chiama" :disabled="!diTurno" :title="diTurno ? `Chiama a nome di ${diTurno.nome}` : 'Si può chiamare solo tra un\'offerta e l\'altra'" :aria-label="`Chiama ${g.nome}`" @click="apriPerTurno(g)">Chiama</button>
           <p v-if="fraseAperta === g.idDiscord && fraseDi(g.nome)" class="disponibili__frase"><strong>{{ g.nome }}</strong> {{ fraseDi(g.nome) }}</p>
         </li>
       </TransitionGroup>
@@ -168,6 +197,18 @@ const visibili = computed(() => {
         <button type="button" class="btn btn--linea" :disabled="invio" @click="chiudi">Annulla</button>
         <button type="submit" class="btn"
           :disabled="!puntataValida || invio">Fai la puntata</button>
+      </div>
+    </form>
+  </FinestraModale>
+
+  <FinestraModale v-if="daChiamare" titolo="Chiama al posto del capitano" @chiudi="chiudiPerTurno">
+    <form class="offerta" @submit.prevent="confermaPerTurno">
+      <p><strong>{{ daChiamare.giocatore.nome }}</strong> va all'asta a nome di <strong>{{ daChiamare.capitano.nome }}</strong>, con una prima offerta da 1 {{ moneta.nome }}.</p>
+      <p class="piccolo">Se nessuno rilancia, resta a {{ daChiamare.capitano.nome }}.</p>
+      <p v-if="erroreChiamata" class="offerta__errore" role="alert">{{ erroreChiamata }}</p>
+      <div class="offerta__azioni">
+        <button type="button" class="btn btn--linea" :disabled="invio" @click="chiudiPerTurno">Annulla</button>
+        <button v-focus type="submit" class="btn" :disabled="invio">Chiama</button>
       </div>
     </form>
   </FinestraModale>
@@ -209,6 +250,8 @@ button.disponibili__nome:hover .disponibili__virgolette, button.disponibili__nom
 .offerta__azioni { display: flex; justify-content: flex-end; gap: var(--space-xs); }
 .disponibili__nome { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; }
 .disponibili__testo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* chi chiama per gli altri deve leggere il nome intero: se non ci sta va a capo */
+.disponibili--per-turno .disponibili__testo { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 .disponibili__nome--piano, button.disponibili__nome--piano { color: var(--color-accent); font-weight: 600; }
 .disponibili__elo { font-variant-numeric: tabular-nums; font-weight: 600; }
 
