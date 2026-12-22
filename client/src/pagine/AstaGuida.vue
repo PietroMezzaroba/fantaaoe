@@ -55,7 +55,7 @@ const ultimo = computed(() => ordine.value.at(-1)?.capitano)
       </li>
       <li>
         <h3>Guarda il tempo</h3>
-        <p>30&nbsp;secondi dopo la chiamata. Ogni rilancio lo riporta a 15. Sotto i 5 diventa rosso.</p>
+        <p>30&nbsp;secondi dopo la chiamata. Ogni rilancio lo riporta a 15. Andando avanti con l'asta questi 15 calano un po' alla volta, fino a 10. Sotto i 5 diventa rosso.</p>
       </li>
       <li>
         <h3>Aggiudicato, si riparte</h3>
