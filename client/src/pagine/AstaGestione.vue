@@ -22,7 +22,7 @@ watch(nascosti, (v) => localStorage.setItem('fantaage_asta_giocatori_nascosti', 
           {{ nascosti ? 'Mostra giocatori ›' : '‹ Nascondi giocatori' }}
         </button>
         <div v-show="!nascosti" id="lista-giocatori" class="asta-capitano__elenco">
-          <GiocatoriDisponibili />
+          <GiocatoriDisponibili per-turno />
         </div>
       </div>
       <div class="asta-capitano__puntate">

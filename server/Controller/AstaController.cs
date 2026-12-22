@@ -103,7 +103,7 @@ public class AstaController : ControllerBase
             if (credito is not null)
                 massimo = MassimoOffribile(credito.Value, await GiocatoriInSquadra(c, io!), await LeggiGiocatoriPerSquadra(c));
         }
-        return Results.Ok(new { faseChiamata = t.InChiamata, capitano = t.NomeCapitano, tuoTurno, massimo });
+        return Results.Ok(new { faseChiamata = t.InChiamata, capitano = t.NomeCapitano, idCapitano = t.IdCapitano, tuoTurno, massimo });
     }
 
     // Chiamate e offerte valgono solo ad asta attiva: il sito nasconde già la pagina, ma decide il server
@@ -127,8 +127,33 @@ public class AstaController : ControllerBase
         if (req.Puntata is not int puntata || puntata < 1)
             return Results.BadRequest(new { errore = "La puntata deve essere un numero intero maggiore o uguale a 1." });
 
-        // chiamata, controlli, prima offerta e cambio di fase dentro la stessa transazione con blocco (niente doppi clic)
         await using var c = await db.OpenConnectionAsync();
+        return await EseguiChiamata(c, req.IdGiocatore, puntata, io);
+    }
+
+    public sealed record RichiestaChiamataPerTurno(string? IdGiocatore, string? IdCapitano);
+
+    // Admin e streamer scelgono il giocatore al posto del capitano di turno: la chiamata parte a nome suo, a BerluMinimiPerPosto.
+    // IdCapitano è il capitano che chi preme vede a schermo: se nel frattempo il turno è passato, la chiamata si rifiuta.
+    [HttpPost("/api/asta/chiamata-per-turno")]
+    public async Task<IResult> ChiamaPerTurno(RichiestaChiamataPerTurno req)
+    {
+        if (db is null) return Results.Problem("Database non configurato", statusCode: 503);
+        if (!EAutenticato(User)) return Results.Unauthorized();
+
+        await using var c = await db.OpenConnectionAsync();
+        if (!EAdmin(User) && !await EStreamer(c, DiscordId(User)!))
+            return Results.Json(new { errore = "Solo admin e streamer possono chiamare al posto del capitano." }, statusCode: 403);
+        if (string.IsNullOrWhiteSpace(req.IdGiocatore) || string.IsNullOrWhiteSpace(req.IdCapitano))
+            return Results.BadRequest(new { errore = "Giocatore o capitano non indicato." });
+
+        return await EseguiChiamata(c, req.IdGiocatore, BerluMinimiPerPosto, req.IdCapitano, perConto: true);
+    }
+
+    // La chiamata vera e propria, a nome del capitano "io": la fa lui oppure un admin al suo posto (perConto cambia solo i messaggi).
+    private async Task<IResult> EseguiChiamata(NpgsqlConnection c, string idGiocatore, int puntata, string io, bool perConto = false)
+    {
+        // chiamata, controlli, prima offerta e cambio di fase dentro la stessa transazione con blocco (niente doppi clic)
         await using var tx = await c.BeginTransactionAsync();
         await c.ExecuteAsync("select pg_advisory_xact_lock(727001)", transaction: tx);
 
@@ -138,11 +163,11 @@ public class AstaController : ControllerBase
         if (!t.InChiamata)
             return Results.Json(new { errore = "Non è il momento di chiamare un giocatore." }, statusCode: 409);
         if (t.IdCapitano != io)
-            return Results.Json(new { errore = "Non è il tuo turno." }, statusCode: 403);
+            return Results.Json(new { errore = perConto ? "Il turno è passato a un altro capitano: riprova." : "Non è il tuo turno." }, statusCode: 403);
 
         var credito = await c.ExecuteScalarAsync<int?>("select credito_residuo from fanta_torneo.asta_portafoglio_utente where id_utente = @io", new { io }, tx);
         if (credito is null)
-            return Results.BadRequest(new { errore = "Non hai un portafoglio per l'asta." });
+            return Results.BadRequest(new { errore = perConto ? "Il capitano di turno non ha un portafoglio per l'asta." : "Non hai un portafoglio per l'asta." });
         if (puntata > credito)
             return Results.BadRequest(new { errore = $"La puntata supera i tuoi {await LeggiValuta(c, tx)} residui ({credito})." });
         if (await ErroreRiserva(c, tx, io, credito.Value, puntata, "La puntata") is { } erroreRiservaChiamata)
@@ -153,19 +178,19 @@ public class AstaController : ControllerBase
                           where i.id_discord = @id and i.stato_validazione = 'validato'
                             and not exists (select 1 from fanta_torneo.asta_giocatori_acquistati a where a.id_iscritto = i.id_discord)
                             and not exists (select 1 from fanta_torneo.asta_giocatori_chiamati h where h.id_utente = i.id_discord))
-            """, new { id = req.IdGiocatore }, tx);
+            """, new { id = idGiocatore }, tx);
         if (!disponibile)
             return Results.Json(new { errore = "Il giocatore non è disponibile (non iscritto, non validato o già chiamato)." }, statusCode: 409);
 
         await c.ExecuteAsync("""
             insert into fanta_torneo.asta_giocatori_chiamati (id_utente, id_chiamato_da, stato, costo_iniziale, data_inserimento)
             values (@id, @io, 'fase di acquisto', @puntata, now())
-            """, new { id = req.IdGiocatore, io, puntata }, tx);
+            """, new { id = idGiocatore, io, puntata }, tx);
         // la prima chiamata è anche la prima offerta del giocatore
         await c.ExecuteAsync("""
             insert into fanta_torneo.asta_offerte (id_utente, id_chiamato_da, puntata, data_puntata)
             values (@id, @io, @puntata, now())
-            """, new { id = req.IdGiocatore, io, puntata }, tx);
+            """, new { id = idGiocatore, io, puntata }, tx);
         await c.ExecuteAsync(
             "update fanta_torneo.configurazioni set valore = 'fase di acquisto' where chiave = 'fase_flusso_asta'", transaction: tx);
         var scadenza = await ImpostaScadenza(c, tx);
