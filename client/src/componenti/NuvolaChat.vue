@@ -6,8 +6,8 @@ import { useRoute } from 'vue-router'
 import ChatAsta from './ChatAsta.vue'
 
 const route = useRoute()
-// dove si offre o si gestisce l'asta: sul telefono la nuvoletta coprirebbe i tasti
-const operativa = computed(() => ['/asta/inizia', '/asta/gestisci'].includes(route.path))
+// dove si offre, si prova o si gestisce l'asta: sul telefono la nuvoletta coprirebbe i tasti
+const operativa = computed(() => ['/asta/inizia', '/asta/gestisci', '/asta/guida'].includes(route.path))
 
 const aperta = ref(false)
 const nuovi = ref(0)

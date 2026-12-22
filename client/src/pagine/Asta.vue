@@ -27,13 +27,14 @@ const eStreamer = computed(() => sessione.autenticato && sessione.ruoli.includes
     <span v-if="giornoAsta">Si tiene {{ giornoAsta }}. Quando parte la vedi qui in diretta, anche senza accedere.</span>
     <span v-else>Il giorno è ancora da fissare. Quando parte la vedi qui in diretta, anche senza accedere.</span>
     <p class="muto piccolo">
-      Intanto: <RouterLink to="/iscritti">gli iscritti</RouterLink> · <RouterLink to="/classifica">classifica</RouterLink>
+      Intanto: <RouterLink to="/asta/guida">come si fa, per i capitani</RouterLink> · <RouterLink to="/iscritti">gli iscritti</RouterLink> · <RouterLink to="/classifica">classifica</RouterLink>
     </p>
   </div>
 
   <div v-if="eCapitano || eStreamer || haPiano" class="azioni-asta">
     <RouterLink v-if="eCapitano" to="/asta/inizia" class="btn azioni-asta__btn">Entra e fai offerte</RouterLink>
     <RouterLink v-if="haPiano" to="/asta/piano" class="btn azioni-asta__btn" :class="{ 'btn--linea': eCapitano }">Il tuo piano</RouterLink>
+    <RouterLink v-if="haPiano" to="/asta/guida" class="btn btn--linea azioni-asta__btn">Come si fa</RouterLink>
     <RouterLink v-if="eStreamer" to="/asta/gestisci" class="btn azioni-asta__btn">Gestisci l'asta</RouterLink>
   </div>
 
