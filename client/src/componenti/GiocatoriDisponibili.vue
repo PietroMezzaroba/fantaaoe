@@ -136,7 +136,7 @@ const visibili = computed(() => {
 </script>
 
 <template>
-  <section class="disponibili" aria-labelledby="disponibili-titolo">
+  <section class="disponibili" :class="{ 'disponibili--per-turno': perTurno }" aria-labelledby="disponibili-titolo">
     <h2 id="disponibili-titolo" class="disponibili__titolo">Giocatori disponibili</h2>
     <input
       v-model="ricerca"
@@ -250,6 +250,8 @@ button.disponibili__nome:hover .disponibili__virgolette, button.disponibili__nom
 .offerta__azioni { display: flex; justify-content: flex-end; gap: var(--space-xs); }
 .disponibili__nome { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; }
 .disponibili__testo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* chi chiama per gli altri deve leggere il nome intero: se non ci sta va a capo */
+.disponibili--per-turno .disponibili__testo { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 .disponibili__nome--piano, button.disponibili__nome--piano { color: var(--color-accent); font-weight: 600; }
 .disponibili__elo { font-variant-numeric: tabular-nums; font-weight: 600; }
 
