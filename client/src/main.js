@@ -23,6 +23,7 @@ import Asta from './pagine/Asta.vue'
 import AstaCapitano from './pagine/AstaCapitano.vue'
 import AstaGestione from './pagine/AstaGestione.vue'
 import AstaPiano from './pagine/AstaPiano.vue'
+import AstaGuida from './pagine/AstaGuida.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -37,6 +38,7 @@ const router = createRouter({
     { path: '/asta', component: Asta, meta: { titolo: 'Asta, FantaAge' } },
     { path: '/asta/inizia', component: AstaCapitano, meta: { titolo: "Inizia l'asta, FantaAge", pieno: true } },
     { path: '/asta/piano', component: AstaPiano, meta: { titolo: 'Il tuo piano, FantaAge' } },
+    { path: '/asta/guida', component: AstaGuida, meta: { titolo: 'Come si fa l\'asta, FantaAge' } },
     { path: '/asta/gestisci', component: AstaGestione, meta: { titolo: "Gestisci l'asta, FantaAge", pieno: true } },
     { path: '/torneo', component: Torneo, meta: { titolo: 'Torneo 2026, FantaAge' } },
     { path: '/classifica', component: Classifica, meta: { titolo: 'Classifica, FantaAge' } },
