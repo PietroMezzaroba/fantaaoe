@@ -12,6 +12,7 @@ const NOMI_PAGINE = {
   '/classifica': 'Classifica',
   '/iscritti': 'Iscritti',
   '/capitani': 'Capitani',
+  '/disponibilita': 'Disponibilità delle squadre',
   '/partite': 'Partite',
   '/civilta': 'Civiltà',
   '/torneo': 'Torneo',

@@ -65,7 +65,10 @@ const chiSei = computed(() => {
       <section v-if="eStreamer" class="io-sezione" aria-labelledby="io-streamer">
         <div class="io-sezione__testa">
           <h2 id="io-streamer">In diretta</h2>
-          <RouterLink to="/asta/gestisci" class="btn">Gestisci l'asta</RouterLink>
+          <span class="form-riga">
+            <RouterLink to="/disponibilita" class="btn">Disponibilità squadre</RouterLink>
+            <RouterLink to="/asta/gestisci" class="btn btn--linea">Gestisci l'asta</RouterLink>
+          </span>
         </div>
         <p class="muto">Da lì termini le offerte, metti in pausa il timer e avvii la chiamata successiva.</p>
       </section>

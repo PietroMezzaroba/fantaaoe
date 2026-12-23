@@ -6,6 +6,8 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { api } from '../../api.js'
 import { ascoltaAsta } from '../../astaLive.js'
 import { moneta, caricaValuta } from '../../valuta.js'
+import { prossimiGiorni } from '../../giorni.js'
+import GrigliaDisponibilita from '../GrigliaDisponibilita.vue'
 import NumeroVivo from '../NumeroVivo.vue'
 import StatoDati from '../StatoDati.vue'
 
@@ -49,24 +51,16 @@ const eloMedio = computed(() => {
 })
 
 // ---------- disponibilità della squadra: righe = giocatori, colonne = i prossimi 14 giorni ----------
-const giorni = computed(() => {
-  const fmt = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric' })
-  const fmtLungo = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })
-  const oggi = new Date()
-  oggi.setHours(12, 0, 0, 0)
-  return Array.from({ length: 14 }, (_, i) => {
-    const d = new Date(oggi)
-    d.setDate(oggi.getDate() + i)
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    return { iso, breve: fmt.format(d), lungo: fmtLungo.format(d), weekend: d.getDay() === 0 || d.getDay() === 6 }
-  })
-})
+const giorni = computed(() => prossimiGiorni())
 const statoDi = computed(() => {
   const m = new Map()
   for (const r of dati.value?.disponibilita ?? []) m.set(`${r.discordId}|${String(r.data).slice(0, 10)}`, r.stato)
   return m
 })
-const stato = (g, d) => statoDi.value.get(`${g.idDiscord}|${d.iso}`) || null
+const conSere = computed(() => rosa.value.map((g) => ({
+  nome: g.nome,
+  sere: Object.fromEntries(giorni.value.map((d) => [d.iso, statoDi.value.get(`${g.idDiscord}|${d.iso}`)])),
+})))
 const quanti = (iso) => rosa.value.filter((g) => statoDi.value.get(`${g.idDiscord}|${iso}`) === 'disponibile').length
 // la sera con più giocatori disponibili (a parità, la prima)
 const seraMigliore = computed(() => {
@@ -77,7 +71,6 @@ const seraMigliore = computed(() => {
   }
   return migliore
 })
-const etichettaStato = { disponibile: 'disponibile', forse: 'forse', indisponibile: 'non può' }
 </script>
 
 <template>
@@ -153,43 +146,7 @@ const etichettaStato = { disponibile: 'disponibile', forse: 'forse', indisponibi
             Sera migliore: <strong>{{ seraMigliore.lungo }}</strong>, {{ seraMigliore.n }} su {{ rosa.length }} disponibili.
           </p>
           <p v-else class="muto piccolo">Nessuno ha ancora segnato le sere libere. Ognuno le segna dalla sua pagina.</p>
-          <div class="io-disp-scorri">
-            <table class="io-disp">
-              <caption class="visually-hidden">Disponibilità della squadra nei prossimi 14 giorni</caption>
-              <thead>
-                <tr>
-                  <th scope="col"><span class="visually-hidden">Giocatore</span></th>
-                  <th v-for="d in giorni" :key="d.iso" scope="col" :class="{ 'io-disp--we': d.weekend }" :title="d.lungo">{{ d.breve }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="g in rosa" :key="g.idDiscord">
-                  <th scope="row">{{ g.nome }}</th>
-                  <td v-for="d in giorni" :key="d.iso" :class="{ 'io-disp--we': d.weekend }">
-                    <span
-                      class="io-disp__cella"
-                      :class="'io-disp__cella--' + (stato(g, d) || 'vuoto')"
-                      role="img"
-                      :aria-label="g.nome + ', ' + d.lungo + ': ' + (etichettaStato[stato(g, d)] || 'non segnato')"
-                      :title="d.lungo + ': ' + (etichettaStato[stato(g, d)] || 'non segnato')"
-                    ></span>
-                  </td>
-                </tr>
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th scope="row" class="muto piccolo">Disponibili</th>
-                  <td v-for="d in giorni" :key="d.iso" class="num piccolo" :class="{ 'io-disp--we': d.weekend, 'io-disp--migliore': seraMigliore?.iso === d.iso }">{{ quanti(d.iso) || '' }}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-          <p class="io-legenda muto piccolo">
-            <span><span class="io-disp__cella io-disp__cella--disponibile"></span> disponibile</span>
-            <span><span class="io-disp__cella io-disp__cella--forse"></span> forse</span>
-            <span><span class="io-disp__cella io-disp__cella--indisponibile"></span> non può</span>
-            <span><span class="io-disp__cella io-disp__cella--vuoto"></span> non segnato</span>
-          </p>
+          <GrigliaDisponibilita :giocatori="conSere" :giorni="giorni" :migliore="seraMigliore?.iso" />
         </div>
       </div>
     </StatoDati>
