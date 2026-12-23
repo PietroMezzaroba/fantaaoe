@@ -1,9 +1,9 @@
 <script setup>
 // «La tua pagina», parte di chi gioca (ogni utente connesso): il profilo della classifica, l'iscrizione al FantaAge,
-// la squadra in cui sei finito all'asta, le sere in cui puoi giocare e i ticket per gli admin.
-// Dati: /api/profilo, /api/profilo/iscrizione, /api/asta/squadre (la riga con «tu»), /api/disponibilita/mie, /api/ticket.
+// la squadra in cui sei finito all'asta e i ticket per gli admin. Le sere in cui puoi giocare stanno in SezioneDisponibilita.
+// Dati: /api/profilo, /api/profilo/iscrizione, /api/asta/squadre (la riga con «tu»), /api/ticket.
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { api, apiPost, apiPut, elo, percento, data } from '../../api.js'
+import { api, apiPost, elo, percento, data } from '../../api.js'
 import { sessione } from '../../sessione.js'
 import { ascoltaAsta } from '../../astaLive.js'
 import { moneta, caricaValuta } from '../../valuta.js'
@@ -12,7 +12,6 @@ import StatoDati from '../StatoDati.vue'
 const profilo = ref(null)
 const iscrizione = ref(null) // { aperte, giaIscritto }
 const squadre = ref([])
-const disponibilita = ref({})
 const ticket = ref([])
 const caricamento = ref(true)
 const errore = ref('')
@@ -27,13 +26,12 @@ async function carica() {
   caricamento.value = true
   errore.value = ''
   try {
-    const [p, i, s, d, t] = await Promise.all([
-      api('profilo'), api('profilo/iscrizione'), api('asta/squadre'), api('disponibilita/mie'), api('ticket'),
+    const [p, i, s, t] = await Promise.all([
+      api('profilo'), api('profilo/iscrizione'), api('asta/squadre'), api('ticket'),
     ])
     profilo.value = p
     iscrizione.value = i
     squadre.value = s
-    disponibilita.value = Object.fromEntries(d.map((r) => [String(r.data).slice(0, 10), { stato: r.stato, fasciaOraria: r.fasciaOraria, note: r.note }]))
     ticket.value = t
   } catch (e) {
     errore.value = e.message
@@ -107,35 +105,6 @@ async function iscriviti() {
     avvisa('Iscrizione inviata: ora la approva un admin.')
   } catch (e) { errore.value = e.message } finally { operando.value = false }
 }
-
-// ---------- disponibilità: i prossimi 14 giorni ----------
-const giorni = computed(() => {
-  const fmt = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })
-  const oggi = new Date()
-  oggi.setHours(12, 0, 0, 0)
-  return Array.from({ length: 14 }, (_, i) => {
-    const d = new Date(oggi)
-    d.setDate(oggi.getDate() + i)
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    return { iso, etichetta: fmt.format(d), weekend: d.getDay() === 0 || d.getDay() === 6 }
-  })
-})
-const salvando = ref(null)
-async function segna(iso, stato) {
-  salvando.value = iso
-  const prima = disponibilita.value[iso]
-  // subito a video, poi al server; se il server dice no si torna com'era
-  disponibilita.value = { ...disponibilita.value, [iso]: { ...(prima ?? {}), stato } }
-  try {
-    await apiPut('disponibilita', { data: iso, stato, fasciaOraria: stato === 'indisponibile' ? null : (prima?.fasciaOraria || '21:00'), note: prima?.note || null })
-  } catch (e) {
-    disponibilita.value = { ...disponibilita.value, [iso]: prima }
-    errore.value = e.message
-  } finally {
-    salvando.value = null
-  }
-}
-const segnate = computed(() => giorni.value.filter((g) => disponibilita.value[g.iso]?.stato).length)
 
 // ---------- ticket ----------
 const nuovo = ref({ tipo: 'segnalazione', titolo: '', descrizione: '' })
@@ -221,25 +190,6 @@ const statoTicket = (s) => ({ aperto: 'Aperto', in_corso: 'In lavorazione', riso
             </li>
           </ul>
         </template>
-      </div>
-
-      <!-- disponibilità -->
-      <div class="io-riquadro">
-        <div class="riga-spazio">
-          <h3 class="io-titoletto">Quando puoi giocare</h3>
-          <span class="muto piccolo">{{ segnate }} sere segnate su 14</span>
-        </div>
-        <p class="muto piccolo">Il tuo capitano le vede subito nella sua pagina.</p>
-        <ul class="io-sere">
-          <li v-for="g in giorni" :key="g.iso" :class="{ 'io-sere--we': g.weekend }">
-            <span class="io-sere__giorno">{{ g.etichetta }}</span>
-            <div class="scelta" role="group" :aria-label="`Disponibilità di ${g.etichetta}`">
-              <button type="button" :aria-pressed="disponibilita[g.iso]?.stato === 'disponibile'" :disabled="salvando === g.iso" @click="segna(g.iso, 'disponibile')">Sì</button>
-              <button type="button" :aria-pressed="disponibilita[g.iso]?.stato === 'forse'" :disabled="salvando === g.iso" @click="segna(g.iso, 'forse')">Forse</button>
-              <button type="button" :aria-pressed="disponibilita[g.iso]?.stato === 'indisponibile'" :disabled="salvando === g.iso" @click="segna(g.iso, 'indisponibile')">No</button>
-            </div>
-          </li>
-        </ul>
       </div>
 
       <!-- ticket -->
