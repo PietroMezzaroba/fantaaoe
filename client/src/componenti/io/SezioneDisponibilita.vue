@@ -1,12 +1,12 @@
 <script setup>
 // «La tua pagina», le sere in cui puoi giocare: i prossimi 14 giorni con Sì, Forse e No, salvati a ogni clic.
-// Sta in cima alla pagina di chi è iscritto e carica i suoi dati da sola (/api/disponibilita/mie), così funziona anche se il resto dà errore.
+// Sta in cima alla pagina di tutti e carica i suoi dati da sola (/api/disponibilita/mie), così funziona anche se il resto dà errore.
 import { ref, computed, onMounted } from 'vue'
 import { api, apiPut } from '../../api.js'
 import StatoDati from '../StatoDati.vue'
 
-// sollecita = true: chi non ha ancora segnato niente vede l'invito a farlo (solo per gli iscritti)
-defineProps({ sollecita: Boolean })
+// solo gli iscritti vedono l'invito a segnare le sere e hanno un capitano che le guarda
+defineProps({ iscritto: Boolean })
 
 const disponibilita = ref({})
 const caricamento = ref(true)
@@ -62,12 +62,12 @@ async function segna(iso, stato) {
   <section class="io-sezione" aria-labelledby="io-quando">
     <div class="io-sezione__testa">
       <h2 id="io-quando">Quando puoi giocare</h2>
-      <span v-if="!caricamento && !errore" class="muto piccolo">{{ segnate }} sere segnate su 14</span>
+      <span v-if="!caricamento && !errore" class="muto piccolo">{{ segnate }} {{ segnate === 1 ? 'sera segnata' : 'sere segnate' }} su 14</span>
     </div>
     <StatoDati :caricamento="caricamento" :errore="errore" :vuoto="false" :righe="4" @riprova="carica">
-      <div class="io-riquadro" :class="{ 'io-riquadro--accento': sollecita && !segnate }">
-        <p v-if="sollecita && !segnate" class="io-grande">Non hai ancora segnato nessuna sera.</p>
-        <p class="io-quando__come">Per ogni sera premi Sì, Forse o No. Si salva da solo e il tuo capitano lo vede subito.</p>
+      <div class="io-riquadro" :class="{ 'io-riquadro--accento': iscritto && !segnate }">
+        <p v-if="iscritto && !segnate" class="io-grande">Non hai ancora segnato nessuna sera.</p>
+        <p class="io-quando__come">Per ogni sera premi Sì, Forse o No. Si salva da solo{{ iscritto ? ' e il tuo capitano lo vede subito' : '' }}.</p>
         <p v-if="erroreSalva" class="avviso-riga avviso-riga--err io-quando__errore" role="alert">{{ erroreSalva }}</p>
         <ul class="io-sere">
           <li v-for="g in giorni" :key="g.iso" :class="{ 'io-sere--we': g.weekend }">
