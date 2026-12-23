@@ -1,17 +1,20 @@
 <script setup>
 // «La tua pagina» (/io): una sola pagina personale che si compone in base a chi sei.
+//  - chi è iscritto: per prime le sere in cui può giocare (SezioneDisponibilita); per chi non lo è stanno in fondo;
 //  - capitano: la tua squadra, i Berlu, il turno di chiamata, la rosa e quando possono giocare (SezioneCapitano);
 //  - streamer: il bottone per gestire l'asta;
 //  - admin: cosa aspetta una decisione (SezioneAdmin);
-//  - chiunque sia connesso: iscrizione, squadra, profilo della classifica, sere libere e ticket (SezioneGiocatore);
+//  - chiunque sia connesso: iscrizione, squadra, profilo della classifica e ticket (SezioneGiocatore);
 //  - chi non è connesso: l'invito ad accedere con Discord.
 // Prende il posto dei vecchi pannelli (/pannelli, /pannello/:ruolo), che leggevano tabelle che non esistono più.
-import { computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { api } from '../api.js'
 import { sessione, linkAccesso, accedi } from '../sessione.js'
 import InvitoCapitano from '../componenti/io/InvitoCapitano.vue'
 import SezioneCapitano from '../componenti/io/SezioneCapitano.vue'
 import SezioneAdmin from '../componenti/io/SezioneAdmin.vue'
+import SezioneDisponibilita from '../componenti/io/SezioneDisponibilita.vue'
 import SezioneGiocatore from '../componenti/io/SezioneGiocatore.vue'
 
 const route = useRoute()
@@ -20,12 +23,18 @@ const eCapitano = computed(() => ha('capitano'))
 const eAdmin = computed(() => ha('admin'))
 const eStreamer = computed(() => ha('streamer'))
 
+// null finché non si sa; se la lettura non riesce si fa come per gli iscritti, così le sere restano in cima
+const iscritto = ref(null)
+watch(() => sessione.autenticato, async (dentro) => {
+  if (dentro) iscritto.value = await api('profilo').then((p) => !!p?.iscrizione, () => true)
+}, { immediate: true })
+
 // i ruoli detti a parole: «Sei capitano e admin.»
 const chiSei = computed(() => {
   const nomi = [eCapitano.value && 'capitano', eStreamer.value && 'streamer', eAdmin.value && 'admin'].filter(Boolean)
-  if (!nomi.length) return 'Qui trovi la tua iscrizione, la tua squadra e le sere in cui puoi giocare.'
+  if (!nomi.length) return 'Qui trovi le sere in cui puoi giocare, la tua squadra e la tua iscrizione.'
   const elenco = nomi.length === 1 ? nomi[0] : `${nomi.slice(0, -1).join(', ')} e ${nomi.at(-1)}`
-  return `Sei ${elenco}: qui sopra trovi quello che serve a te, sotto la tua parte da giocatore.`
+  return `Sei ${elenco}: qui trovi quello che serve a te e la tua parte da giocatore.`
 })
 </script>
 
@@ -50,6 +59,7 @@ const chiSei = computed(() => {
         <RouterLink to="/profilo" class="btn btn--linea io-testa__impostazioni">Impostazioni</RouterLink>
       </header>
 
+      <SezioneDisponibilita v-if="iscritto" sollecita />
       <InvitoCapitano />
       <SezioneCapitano v-if="eCapitano" />
       <section v-if="eStreamer" class="io-sezione" aria-labelledby="io-streamer">
@@ -61,6 +71,7 @@ const chiSei = computed(() => {
       </section>
       <SezioneAdmin v-if="eAdmin" />
       <SezioneGiocatore />
+      <SezioneDisponibilita v-if="iscritto === false" />
     </template>
   </div>
 </template>
