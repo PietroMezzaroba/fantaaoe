@@ -19,6 +19,7 @@ import Torneo from './pagine/Torneo.vue'
 import ProfiloUtente from './pagine/ProfiloUtente.vue'
 import LaTuaPagina from './pagine/LaTuaPagina.vue'
 import Admin from './pagine/Admin.vue'
+import Disponibilita from './pagine/Disponibilita.vue'
 import Asta from './pagine/Asta.vue'
 import AstaCapitano from './pagine/AstaCapitano.vue'
 import AstaGestione from './pagine/AstaGestione.vue'
@@ -45,6 +46,7 @@ const router = createRouter({
     { path: '/iscritti', component: Iscritti, meta: { titolo: 'Iscritti, FantaAge' } },
     { path: '/capitani', component: Capitani, meta: { titolo: 'Capitani e data dell\'asta, FantaAge' } },
     { path: '/giocatore/:id', component: Giocatore, props: true },
+    { path: '/disponibilita', component: Disponibilita, meta: { titolo: 'Disponibilità delle squadre, FantaAge' } },
     { path: '/partite', component: Partite, meta: { titolo: 'Partite, FantaAge' } },
     { path: '/partita/:id', component: Partita, props: true },
     { path: '/civilta', component: Civilta, meta: { titolo: 'Civiltà, FantaAge' } },
