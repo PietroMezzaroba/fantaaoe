@@ -1,10 +1,10 @@
 <script setup>
 // «La tua pagina» (/io): una sola pagina personale che si compone in base a chi sei.
-//  - chi è iscritto: per prime le sere in cui può giocare (SezioneDisponibilita); per chi non lo è stanno in fondo;
+//  - chiunque sia connesso: per prime le sere in cui può giocare (SezioneDisponibilita);
 //  - capitano: la tua squadra, i Berlu, il turno di chiamata, la rosa e quando possono giocare (SezioneCapitano);
 //  - streamer: il bottone per gestire l'asta;
 //  - admin: cosa aspetta una decisione (SezioneAdmin);
-//  - chiunque sia connesso: iscrizione, squadra, profilo della classifica e ticket (SezioneGiocatore);
+//  - e in fondo: iscrizione, squadra, profilo della classifica e ticket (SezioneGiocatore);
 //  - chi non è connesso: l'invito ad accedere con Discord.
 // Prende il posto dei vecchi pannelli (/pannelli, /pannello/:ruolo), che leggevano tabelle che non esistono più.
 import { ref, computed, watch } from 'vue'
@@ -23,10 +23,10 @@ const eCapitano = computed(() => ha('capitano'))
 const eAdmin = computed(() => ha('admin'))
 const eStreamer = computed(() => ha('streamer'))
 
-// null finché non si sa; se la lettura non riesce si fa come per gli iscritti, così le sere restano in cima
-const iscritto = ref(null)
+// solo a chi è iscritto si ricorda di segnare le sere; finché non si sa, o se la lettura non riesce, niente avviso
+const iscritto = ref(false)
 watch(() => sessione.autenticato, async (dentro) => {
-  if (dentro) iscritto.value = await api('profilo').then((p) => !!p?.iscrizione, () => true)
+  if (dentro) iscritto.value = await api('profilo').then((p) => !!p?.iscrizione, () => false)
 }, { immediate: true })
 
 // i ruoli detti a parole: «Sei capitano e admin.»
@@ -59,7 +59,7 @@ const chiSei = computed(() => {
         <RouterLink to="/profilo" class="btn btn--linea io-testa__impostazioni">Impostazioni</RouterLink>
       </header>
 
-      <SezioneDisponibilita v-if="iscritto" sollecita />
+      <SezioneDisponibilita :iscritto="iscritto" />
       <InvitoCapitano />
       <SezioneCapitano v-if="eCapitano" />
       <section v-if="eStreamer" class="io-sezione" aria-labelledby="io-streamer">
@@ -71,7 +71,6 @@ const chiSei = computed(() => {
       </section>
       <SezioneAdmin v-if="eAdmin" />
       <SezioneGiocatore />
-      <SezioneDisponibilita v-if="iscritto === false" />
     </template>
   </div>
 </template>
