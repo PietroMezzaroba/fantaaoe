@@ -1,10 +1,12 @@
 <script setup>
-// /gironi: i tre gironi del torneo, con capitano, ELO medio e rosa di ogni squadra.
+// /gironi: i tre gironi del torneo, con gli incontri, capitano, ELO medio e rosa di ogni squadra, e il tabellone della fase finale.
 // La composizione sta in gironi.js, le squadre arrivano da /api/asta/squadre.
 import { ref, computed, onMounted } from 'vue'
 import { api } from '../api.js'
 import { GIRONI, DATE_GIRONI, DATE_FINALI, PUNTI } from '../gironi.js'
 import StatoDati from '../componenti/StatoDati.vue'
+import TriangoloGirone from '../componenti/TriangoloGirone.vue'
+import TabelloneFinale from '../componenti/TabelloneFinale.vue'
 
 const squadre = ref([])
 const caricamento = ref(true)
@@ -51,13 +53,14 @@ onMounted(carica)
 <template>
   <div class="testa-pagina">
     <h1>Gironi</h1>
-    <p>Nove squadre in tre gironi. Si gioca {{ DATE_GIRONI }}, poi la fase finale {{ DATE_FINALI }}.</p>
+    <p>Nove squadre in tre gironi, tutti contro tutti: ogni lato del triangolo è un incontro. Si gioca {{ DATE_GIRONI }}.</p>
   </div>
 
   <StatoDati :caricamento="caricamento" :errore="errore" :righe="9" @riprova="carica">
     <div class="gironi">
       <section v-for="g in gironi" :key="g.lettera" class="girone" :aria-labelledby="`girone-${g.lettera}`">
         <h2 :id="`girone-${g.lettera}`">Girone {{ g.lettera }}</h2>
+        <TriangoloGirone :lettera="g.lettera" :squadre="g.squadre" />
         <details v-for="s in g.squadre" :key="s.id" class="sq">
           <summary>
             <span class="sq__posto num">{{ s.posto }}</span>
@@ -82,11 +85,18 @@ onMounted(carica)
     <p class="muto piccolo gironi__nota">Tocca una squadra per vedere la rosa. Il numero a destra è l'ELO medio: rosso la più bassa del torneo, verde la più alta.</p>
 
     <section class="gironi__punti" aria-labelledby="gironi-punti">
-      <h2 id="gironi-punti">Punti per incontro</h2>
-      <p>Ogni incontro sono tre partite, e si giocano tutte e tre. Contano i punti di tutte le fasce della squadra insieme.</p>
+      <h2 id="gironi-punti">Punti per sfida</h2>
+      <p>In ogni incontro ci sono tre sfide, una per fascia. Ogni sfida sono tre partite e si giocano tutte. I punti delle tre fasce si sommano.</p>
       <dl>
         <div v-for="[ris, p] in PUNTI" :key="ris"><dt class="num">{{ ris }}</dt><dd class="num">{{ p }} {{ p === 1 ? 'punto' : 'punti' }}</dd></div>
       </dl>
+    </section>
+
+    <section class="gironi__finale" aria-labelledby="gironi-finale">
+      <h2 id="gironi-finale">Fase finale</h2>
+      <p>{{ DATE_FINALI.replace('dal', 'Dal') }}, a eliminazione diretta: chi vince va avanti. Ogni incontro sono nove partite, tre per fascia.</p>
+      <p class="avviso-riga">Il tabellone è quello del 2025, da confermare per quest'anno. I numeri sono i posti in classifica dopo i gironi.</p>
+      <TabelloneFinale />
     </section>
     <RouterLink to="/partite" class="btn btn--linea">Vai alle partite</RouterLink>
   </StatoDati>
@@ -113,7 +123,10 @@ onMounted(carica)
 .sq__fascia { color: var(--color-muted); }
 .sq__nome { min-width: 0; overflow-wrap: anywhere; }
 .gironi__nota { margin: var(--space-sm) 0 var(--space-xl); }
-.gironi__punti { max-width: 40rem; margin-bottom: var(--space-lg); }
+.gironi__punti { max-width: 40rem; margin-bottom: var(--space-2xl); }
+.gironi__finale { margin-bottom: var(--space-xl); }
+.gironi__finale h2 { margin: 0 0 var(--space-xs); font-size: var(--text-xl); }
+.gironi__finale > p:not(.avviso-riga) { margin: 0 0 var(--space-md); color: var(--color-ink-2); max-width: 60ch; }
 .gironi__punti h2 { margin: 0 0 var(--space-xs); }
 .gironi__punti p { margin: 0 0 var(--space-md); color: var(--color-ink-2); }
 .gironi__punti dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-sm); margin: 0; }
