@@ -40,7 +40,7 @@ const squadre = computed(() => {
 
 <template>
   <nav class="briciole" aria-label="Percorso">
-    <RouterLink to="/partite">Partite</RouterLink>
+    <RouterLink to="/storico">Storico TG Dito</RouterLink>
     <span aria-hidden="true">/</span>
     <span aria-current="page">{{ d?.partita.dito ? `Dito ${d.partita.dito}` : 'Partita' }}</span>
   </nav>

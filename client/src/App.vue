@@ -74,6 +74,7 @@ onBeforeUnmount(() => {
         <RouterLink to="/asta">Asta<span v-if="statoAsta.attiva" class="menu__diretta">in corso</span></RouterLink>
         <RouterLink to="/classifica">Classifica</RouterLink>
         <RouterLink to="/iscritti">Iscritti</RouterLink>
+        <RouterLink to="/gironi">Gironi</RouterLink>
         <RouterLink to="/partite">Partite</RouterLink>
         <RouterLink to="/civilta">Civiltà</RouterLink>
         <!-- voci nascoste per ora (le pagine esistono ancora): Pannelli e Torneo, le riaccende Jason man mano
