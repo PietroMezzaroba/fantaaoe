@@ -12,7 +12,9 @@ import Classifica from './pagine/Classifica.vue'
 import Iscritti from './pagine/Iscritti.vue'
 import Capitani from './pagine/Capitani.vue'
 import Giocatore from './pagine/Giocatore.vue'
+import Gironi from './pagine/Gironi.vue'
 import Partite from './pagine/Partite.vue'
+import Storico from './pagine/Storico.vue'
 import Partita from './pagine/Partita.vue'
 import Civilta from './pagine/Civilta.vue'
 import Torneo from './pagine/Torneo.vue'
@@ -47,7 +49,9 @@ const router = createRouter({
     { path: '/capitani', component: Capitani, meta: { titolo: 'Capitani e data dell\'asta, FantaAge' } },
     { path: '/giocatore/:id', component: Giocatore, props: true },
     { path: '/disponibilita', component: Disponibilita, meta: { titolo: 'Disponibilità delle squadre, FantaAge' } },
+    { path: '/gironi', component: Gironi, meta: { titolo: 'Gironi, FantaAge' } },
     { path: '/partite', component: Partite, meta: { titolo: 'Partite, FantaAge' } },
+    { path: '/storico', component: Storico, meta: { titolo: 'Storico TG Dito, FantaAge' } },
     { path: '/partita/:id', component: Partita, props: true },
     { path: '/civilta', component: Civilta, meta: { titolo: 'Civiltà, FantaAge' } },
     { path: '/:pathMatch(.*)*', redirect: '/' },

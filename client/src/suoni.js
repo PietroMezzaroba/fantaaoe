@@ -406,7 +406,7 @@ export function suonoPagina(percorso = '/') {
   if (percorso.startsWith('/asta')) {
     nota(c, { freq: 1568, t0: t, dur: 0.25, vol: 0.05 * vol })
     nota(c, { freq: 2093, t0: t + 0.06, dur: 0.3, vol: 0.045 * vol })
-  } else if (/^\/(classifica|giocatore|partite|partita)/.test(percorso)) {
+  } else if (/^\/(classifica|giocatore|gironi|partite|partita|storico)/.test(percorso)) {
     nota(c, { freq: 196, tipo: 'sawtooth', t0: t, dur: 0.7, vol: 0.04 * vol, filtro: 700 })
     nota(c, { freq: 293.66, tipo: 'sawtooth', t0: t + 0.18, dur: 0.8, vol: 0.035 * vol, filtro: 800 })
   } else if (percorso.startsWith('/iscritti')) {
@@ -588,7 +588,7 @@ const LIVELLO = { fuoco: 0.1, vento: 0.075, brusio: 0.06 }
 export function ambientePerPercorso(percorso = '/') {
   if (percorso.startsWith('/admin')) return null
   if (percorso.startsWith('/asta')) return 'brusio'
-  if (/^\/(classifica|giocatore|partite|partita|civilta|iscritti)/.test(percorso)) return 'vento'
+  if (/^\/(classifica|giocatore|gironi|partite|partita|storico|civilta|iscritti)/.test(percorso)) return 'vento'
   return 'fuoco'
 }
 

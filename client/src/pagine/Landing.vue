@@ -115,7 +115,7 @@ const descrizioneBarre = computed(() => {
       <div class="riga__testo">
         <h2 id="titolo-numeri">Qui si gioca davvero</h2>
         <p>Le partite di squadra della community, le serate TG Dito, registrate una per una<template v-if="anno"> dal {{ anno }}</template>.</p>
-        <RouterLink to="/partite" class="btn btn--linea">Le ultime partite</RouterLink>
+        <RouterLink to="/storico" class="btn btn--linea">Le ultime partite</RouterLink>
       </div>
       <div class="riga__prova">
         <p v-if="errore" class="muto">I numeri non arrivano in questo momento. Riprova tra poco.</p>
