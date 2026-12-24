@@ -130,7 +130,8 @@ Poi, in un altro terminale, `cd client && npm run dev`. Il database di prova ha 
 | `GET /api/salute` | Stato, versione online, database raggiungibile |
 | `GET /api/iscritti` | Iscritti all'edizione con ELO, fascia e squadra |
 | `GET /api/giocatori` · `/api/giocatori/{id}` | Classifica e scheda di un giocatore |
-| `GET /api/partite` · `/api/partite/{id}` | Storico delle partite |
+| `GET /api/partite` · `/api/partite/{id}` | Storico delle partite dei TG Dito |
+| `GET /api/sfide` · `PUT /api/sfide/{id}` | Sfide dei gironi; data e risultato li cambiano admin e streamer |
 | `GET /api/civ` | Partite e vittorie per civiltà |
 | `GET /api/asta/stato` | Se l'asta è in corso, finita o in che giorno si tiene |
 | `GET /api/asta/squadre` | Rose, Berlu rimasti e offerta massima di ogni capitano |

@@ -228,6 +228,24 @@ CREATE TABLE IF NOT EXISTS fanta_torneo.asta_offerte (
     data_puntata     timestamptz NOT NULL DEFAULT now()
 );
 
+-- Sfide dei gironi: una riga per incontro e fascia, tre partite ciascuna (vedi db/migrazioni/2026-12-24-sfide-gironi.sql)
+CREATE TABLE IF NOT EXISTS fanta_torneo.sfide (
+    id             serial PRIMARY KEY,
+    girone         text NOT NULL CHECK (girone IN ('A','B','C')),
+    id_squadra_1   int  NOT NULL REFERENCES fanta_torneo.squadre (id),
+    id_squadra_2   int  NOT NULL REFERENCES fanta_torneo.squadre (id),
+    fascia         text NOT NULL CHECK (fascia IN ('A','B','C')),
+    quando         timestamptz,
+    vinte_1        smallint,
+    vinte_2        smallint,
+    aggiornata_il  timestamptz NOT NULL DEFAULT now(),
+    aggiornata_da  text,
+    CHECK (id_squadra_1 <> id_squadra_2),
+    CHECK (num_nonnulls(vinte_1, vinte_2) IN (0, 2)),
+    CHECK (vinte_1 >= 0 AND vinte_2 >= 0 AND vinte_1 + vinte_2 = 3),
+    UNIQUE (id_squadra_1, id_squadra_2, fascia)
+);
+
 CREATE INDEX IF NOT EXISTS idx_disp_data ON fanta_torneo.disponibilita (data);
 CREATE INDEX IF NOT EXISTS idx_ticket_stato ON fanta_torneo.ticket (stato, creato_il DESC);
 
